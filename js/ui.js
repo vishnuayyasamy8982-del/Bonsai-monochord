@@ -142,6 +142,12 @@ export class UIController {
       this.callbacks.onAudioChange({ muted: e.target.checked });
       this.updateMuteButton(e.target.checked);
     });
+    document.getElementById('setting-bgm-enabled').addEventListener('change', (e) => {
+      this.callbacks.onAudioChange({ bgmEnabled: e.target.checked });
+    });
+    document.getElementById('setting-sfx-enabled').addEventListener('change', (e) => {
+      this.callbacks.onAudioChange({ sfxEnabled: e.target.checked });
+    });
     AUDIO_SLIDERS.forEach(({ key, inputId, labelId }) => {
       document.getElementById(inputId).addEventListener('input', (e) => {
         const val = Number(e.target.value) / 100;
@@ -228,6 +234,8 @@ export class UIController {
   _syncSettingsUI() {
     const audio = this.callbacks.getAudioSettings();
     document.getElementById('setting-mute').checked = audio.muted;
+    document.getElementById('setting-bgm-enabled').checked = audio.bgmEnabled !== false;
+    document.getElementById('setting-sfx-enabled').checked = audio.sfxEnabled !== false;
     AUDIO_SLIDERS.forEach(({ key, inputId, labelId }) => {
       const pct = Math.round(audio[key] * 100);
       document.getElementById(inputId).value = pct;

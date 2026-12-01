@@ -172,3 +172,12 @@
 - [x] Updated `js/player.js` (`loadProgress`, `saveAchievements`) and `js/game.js` (`_handleLevelComplete`) to persist unlocked achievements alongside existing level stars and scores.
 - [x] Added the Achievement Collection screen (`#screen-achievements`), Title Screen `Achievements` button, and animated Achievement Unlock Popup (`#achievement-popup`) with golden particle effects in `index.html`, `js/ui.js`, and `css/style.css`.
 - [x] Verified all 8 achievement conditions in `tests/verify.mjs` (`testAchievementsPhase15`) and live browser playthrough (unlock popup, collection screen, persistence after reload, 0 console errors).
+
+---
+
+## Phase 16: Audio and Sound Effects System
+
+- [x] Enhanced `AudioEngine` (`js/audio.js`) with per-context procedural Web Audio API background music tracks (`menu`, `level1`–`level5`, `victory`) and `setMusicTrack()`/`stopBgm()` to prevent overlapping tracks.
+- [x] Added `bgmEnabled` and `sfxEnabled` toggles, `playAchievementUnlock()`, and `playLevelUnlock()` sound effects, with full `localStorage` persistence.
+- [x] Updated `index.html`, `js/ui.js`, and `js/game.js` to expose Background Music ON/OFF (`#setting-bgm-enabled`) and Sound Effects ON/OFF (`#setting-sfx-enabled`) controls and trigger context-appropriate music & SFX.
+- [x] Verified all audio controls, `localStorage` persistence across reload, and Level 1 gameplay in the live browser with 0 console errors.

@@ -22,12 +22,15 @@ export class AudioEngine {
     this.bgmTimer = null;
     this.bgmPlaying = false;
     this.bgmStep = 0;
+    this.currentTrack = 'menu';
     this._tabHidden = false;
   }
 
   _loadSettings() {
     const defaults = {
       muted: false,
+      bgmEnabled: true,
+      sfxEnabled: true,
       master: 0.8,
       bgm: 0.55,
       sfx: 0.85,
@@ -72,9 +75,11 @@ export class AudioEngine {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     const m = this.settings.muted ? 0 : this.settings.master;
+    const bgmVol = this.settings.bgmEnabled !== false ? this.settings.bgm * 0.25 : 0;
+    const sfxVol = this.settings.sfxEnabled !== false ? this.settings.sfx : 0;
     this.masterGain.gain.setTargetAtTime(m, now, 0.03);
-    this.bgmGain.gain.setTargetAtTime(this.settings.bgm * 0.25, now, 0.05);
-    this.sfxGain.gain.setTargetAtTime(this.settings.sfx, now, 0.03);
+    this.bgmGain.gain.setTargetAtTime(bgmVol, now, 0.05);
+    this.sfxGain.gain.setTargetAtTime(sfxVol, now, 0.03);
   }
 
   updateSettings(partial) {
@@ -88,11 +93,42 @@ export class AudioEngine {
     return this.settings.muted;
   }
 
-  startBgm() {
+  setMusicTrack(trackId) {
+    const next = trackId || 'menu';
+    if (this.currentTrack === next && this.bgmPlaying) return;
+    this.currentTrack = next;
+    if (this.bgmPlaying) {
+      this.stopBgm();
+      this.startBgm(next);
+    }
+  }
+
+  stopBgm() {
+    if (this.bgmTimer) {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    this.bgmPlaying = false;
+  }
+
+  startBgm(trackId = this.currentTrack) {
     this.unlock();
-    if (this.bgmPlaying || !this.ctx) return;
+    if (!this.ctx) return;
+    this.currentTrack = trackId || 'menu';
+    if (this.bgmPlaying) {
+      this.stopBgm();
+    }
     this.bgmPlaying = true;
-    const pattern = [0, 2, 4, 3, 5, 4, 2, 1];
+    const TRACKS = {
+      menu: { pattern: [0, 2, 4, 3, 5, 4, 2, 1], interval: 900 },
+      level1: { pattern: [0, 2, 5, 4, 2, 3, 4, 0], interval: 850 },
+      level2: { pattern: [1, 3, 5, 4, 6, 4, 3, 2], interval: 780 },
+      level3: { pattern: [0, 4, 5, 7, 5, 4, 2, 1], interval: 720 },
+      level4: { pattern: [2, 5, 6, 8, 6, 5, 3, 2], interval: 560 },
+      level5: { pattern: [0, 4, 7, 8, 7, 5, 4, 2], interval: 500 },
+      victory: { pattern: [0, 2, 5, 7, 8, 7, 5, 8], interval: 460 },
+    };
+    const cfg = TRACKS[this.currentTrack] || TRACKS.menu;
     this.bgmTimer = window.setInterval(() => {
       if (
         !this.bgmPlaying ||
@@ -103,7 +139,7 @@ export class AudioEngine {
       ) {
         return;
       }
-      const idx = pattern[this.bgmStep % pattern.length];
+      const idx = cfg.pattern[this.bgmStep % cfg.pattern.length];
       const freq = PENTATONIC[idx] * (this.bgmStep % 16 >= 8 ? 0.5 : 1);
       this._playTone({
         type: 'sine',
@@ -114,7 +150,7 @@ export class AudioEngine {
         destination: this.bgmGain,
       });
       this.bgmStep += 1;
-    }, 950);
+    }, cfg.interval);
   }
 
   setTabHidden(hidden) {
@@ -284,6 +320,24 @@ export class AudioEngine {
       endFreq: 340,
       duration: 0.055,
       peakGain: 0.1,
+    });
+  }
+
+  playAchievementUnlock() {
+    this._playArpeggio({
+      freqs: [523.25, 659.25, 783.99, 1046.5],
+      stepDelay: 0.08,
+      duration: 0.36,
+      peakGain: 0.2,
+    });
+  }
+
+  playLevelUnlock() {
+    this._playArpeggio({
+      freqs: [349.23, 440.0, 523.25],
+      stepDelay: 0.09,
+      duration: 0.3,
+      peakGain: 0.18,
     });
   }
 }

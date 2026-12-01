@@ -220,7 +220,8 @@ export class Game {
     this._transitionState(GAME_STATES.PLAYING);
     this.ui.showScreen('none');
     this.ui.setHudVisible(true);
-    this.audio.startBgm();
+    this.audio.setMusicTrack(`level${levelId}`);
+    this.audio.startBgm(`level${levelId}`);
     this._syncHud();
 
     if (this.levelConfig.guided) {
@@ -236,6 +237,7 @@ export class Game {
 
   quitToMenu() {
     this._transitionState(GAME_STATES.MENU);
+    this.audio.setMusicTrack('menu');
     this.ui.setHudVisible(false);
     this.ui.refreshMenuInfo();
     this.ui.showScreen('menu');
@@ -687,7 +689,9 @@ export class Game {
       hasNextLevel,
       newlyUnlocked,
     });
+    this.audio.setMusicTrack('victory');
     if (newlyUnlocked.length > 0) {
+      this.audio.playAchievementUnlock();
       this.ui.showAchievementPopup(newlyUnlocked);
     }
   }
