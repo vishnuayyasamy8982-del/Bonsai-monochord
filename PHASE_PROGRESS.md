@@ -181,3 +181,11 @@
 - [x] Added `bgmEnabled` and `sfxEnabled` toggles, `playAchievementUnlock()`, and `playLevelUnlock()` sound effects, with full `localStorage` persistence.
 - [x] Updated `index.html`, `js/ui.js`, and `js/game.js` to expose Background Music ON/OFF (`#setting-bgm-enabled`) and Sound Effects ON/OFF (`#setting-sfx-enabled`) controls and trigger context-appropriate music & SFX.
 - [x] Verified all audio controls, `localStorage` persistence across reload, and Level 1 gameplay in the live browser with 0 console errors.
+
+---
+
+## Phase 17: Animations and Visual Effects
+
+- [x] Verified and enhanced pooled particle effects (`TerraceRenderer.particlePool`), ambient petal/lighting motion (`updateAmbience`), string vibration & harmonic glow, and smooth bridge interpolation (`js/renderer.js`, `js/bridge.js`).
+- [x] Added overlay/level transition animations, star-rating reveal animation (`#complete-stars` `starPopIn`), and `@media (prefers-reduced-motion: reduce)` accessibility support (`css/style.css`, `index.html`).
+- [x] Verified all existing gameplay, 5 levels, achievements, audio, and save systems via `node tests/verify.mjs`.
