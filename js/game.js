@@ -779,14 +779,18 @@ export class Game {
     }
 
     if (this.state === GAME_STATES.PLAYING) {
-      const prevSec = Math.ceil(this.timeRemaining);
-      this.timeRemaining = Math.max(0, this.timeRemaining - fixedDt);
-      const nextSec = Math.ceil(this.timeRemaining);
-      if (nextSec !== prevSec) {
-        this._syncHud();
-      }
-      if (this.timeRemaining <= 0) {
-        this._handleGameOver('Dusk settled over the bonsai terrace before all strings harmonized.');
+      if (this.timeFreezeRemaining > 0) {
+        this.timeFreezeRemaining = Math.max(0, this.timeFreezeRemaining - fixedDt);
+      } else {
+        const prevSec = Math.ceil(this.timeRemaining);
+        this.timeRemaining = Math.max(0, this.timeRemaining - fixedDt);
+        const nextSec = Math.ceil(this.timeRemaining);
+        if (nextSec !== prevSec) {
+          this._syncHud();
+        }
+        if (this.timeRemaining <= 0) {
+          this._handleGameOver('Dusk settled over the bonsai terrace before all strings harmonized.');
+        }
       }
     }
   }
