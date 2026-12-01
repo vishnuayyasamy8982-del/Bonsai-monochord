@@ -39,10 +39,36 @@ export class Bridge {
   }
 
   /**
-   * Computes valid [minAllowed, maxAllowed] column bounds respecting rail limits,
-   * other bridges sharing the same monochord rail, and available move budget.
+   * Aligns bridge limits strictly inside its host monochord platform bounds
+   * and ensures the bridge cannot overlap the anchor peg.
    */
-  getValidBounds(otherBridges = [], maxAffordableStep = Infinity, originCol = this.col) {
+  constrainToPlatform(monochord) {
+    if (!monochord) return;
+    this.row = monochord.row;
+    this.minCol = Math.max(this.minCol, monochord.trackMinCol);
+    this.maxCol = Math.min(this.maxCol, monochord.trackMaxCol);
+
+    if (this.col > monochord.anchorCol) {
+      this.minCol = Math.max(this.minCol, monochord.anchorCol + 1);
+    } else if (this.col < monochord.anchorCol) {
+      this.maxCol = Math.min(this.maxCol, monochord.anchorCol - 1);
+    }
+
+    this.col = clamp(this.col, this.minCol, this.maxCol);
+    this.renderCol = this.col;
+    this.previewCol = this.col;
+  }
+
+  /**
+   * Computes valid [minAllowed, maxAllowed] column bounds respecting rail limits,
+   * other bridges sharing the same monochord rail, blocking rail knots, and move budget.
+   */
+  getValidBounds(
+    otherBridges = [],
+    maxAffordableStep = Infinity,
+    originCol = this.col,
+    knots = []
+  ) {
     let minAllowed = this.minCol;
     let maxAllowed = this.maxCol;
 
@@ -53,6 +79,17 @@ export class Bridge {
         minAllowed = Math.max(minAllowed, other.col + 1);
       } else if (other.col > originCol) {
         maxAllowed = Math.min(maxAllowed, other.col - 1);
+      }
+    }
+
+    // Prevent sliding onto or through any blocking knot located on the bridge rail
+    for (let i = 0; i < knots.length; i++) {
+      const k = knots[i];
+      if (k.row !== this.row || !k.isBlocking()) continue;
+      if (k.col < originCol) {
+        minAllowed = Math.max(minAllowed, k.col + 1);
+      } else if (k.col > originCol) {
+        maxAllowed = Math.min(maxAllowed, k.col - 1);
       }
     }
 
@@ -81,7 +118,7 @@ export class Bridge {
     this.previewCol = this.col;
   }
 
-  updateDrag(wx, maxAffordableStep, otherBridges = []) {
+  updateDrag(wx, maxAffordableStep, otherBridges = [], knots = []) {
     if (!this.dragging) return;
     if (!this.dragMovedPastDeadzone) {
       if (Math.abs(wx - this.dragStartWorldX) < DRAG_DEADZONE_PX) {
@@ -92,7 +129,7 @@ export class Bridge {
 
     const adjustedX = wx - this.dragGrabOffsetX;
     const rawCol = (adjustedX - GRID.x) / GRID.cell - 0.5;
-    const bounds = this.getValidBounds(otherBridges, maxAffordableStep, this.dragStartCol);
+    const bounds = this.getValidBounds(otherBridges, maxAffordableStep, this.dragStartCol, knots);
     const targetCol = Math.round(clamp(rawCol, bounds.min, bounds.max));
 
     this.previewCol = targetCol;

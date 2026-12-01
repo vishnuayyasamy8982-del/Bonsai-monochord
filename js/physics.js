@@ -1,7 +1,7 @@
 /**
  * physics.js
  * Grid coordinate transforms, exact ratio math, 45° angled bumper reflections,
- * harmonic wave path tracing, and collision helpers.
+ * O(1) spatial collision grid, swept ray tracing (anti-tunneling), and wave helpers.
  */
 
 export const CANVAS_W = 1200;
@@ -27,6 +27,14 @@ export function worldToGrid(x, y) {
     col: Math.floor((x - GRID.x) / GRID.cell),
     row: Math.floor((y - GRID.y) / GRID.cell),
   };
+}
+
+export function isPointInsidePlayfield(wx, wy, margin = 24) {
+  const minX = GRID.x - margin;
+  const minY = GRID.y - margin;
+  const maxX = GRID.x + GRID.cols * GRID.cell + margin;
+  const maxY = GRID.y + GRID.rows * GRID.cell + margin;
+  return wx >= minX && wx <= maxX && wy >= minY && wy <= maxY;
 }
 
 export function isPointNearGridCell(wx, wy, col, row, radius) {
@@ -72,7 +80,6 @@ export function computeWaveFrequency(d1) {
 
 /**
  * Superposition of 3 physical standing-wave modes fixed at endpoints t=0 and t=1.
- * Guaranteed 0 displacement at anchor (t=0) and bridge (t=1).
  */
 export function computeStandingWaveY(t, phase, amplitude) {
   if (amplitude <= 0 || t <= 0 || t >= 1) return 0;
@@ -124,9 +131,47 @@ export function reflectDirection(dx, dy, slashType) {
   return { dx, dy };
 }
 
+function encodeDir(dx, dy) {
+  if (dx === 0 && dy === -1) return 0;
+  if (dx === 1 && dy === 0) return 1;
+  if (dx === 0 && dy === 1) return 2;
+  if (dx === -1 && dy === 0) return 3;
+  return 4;
+}
+
+/**
+ * Builds an O(1) spatial lookup map for grid cells containing knots, bells, or bumpers.
+ */
+export function buildCollisionLookup({ bumpers = [], knots = [], bells = [], cols = GRID.cols }) {
+  const map = new Map();
+  const getOrCreate = (col, row) => {
+    const key = row * cols + col;
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { knot: null, bell: null, bumper: null };
+      map.set(key, entry);
+    }
+    return entry;
+  };
+
+  for (let i = 0; i < knots.length; i++) {
+    const k = knots[i];
+    if (k.isBlocking()) getOrCreate(k.col, k.row).knot = k;
+  }
+  for (let i = 0; i < bells.length; i++) {
+    const b = bells[i];
+    getOrCreate(b.col, b.row).bell = b;
+  }
+  for (let i = 0; i < bumpers.length; i++) {
+    const bmp = bumpers[i];
+    getOrCreate(bmp.col, bmp.row).bumper = bmp;
+  }
+  return map;
+}
+
 /**
  * Traces the vibrating string / harmonic wave path from a bridge through
- * angled bumper walls until it hits a TargetBell, BranchKnot, or terrace boundary.
+ * angled bumper walls with unit-step anti-tunneling and O(1) spatial cell lookup.
  */
 export function traceHarmonicPath({
   startCol,
@@ -136,14 +181,16 @@ export function traceHarmonicPath({
   bumpers = [],
   knots = [],
   bells = [],
+  lookup = null,
   cols = GRID.cols,
   rows = GRID.rows,
   maxSteps = 80,
 }) {
   let col = startCol;
   let row = startRow;
-  let dx = dirX;
-  let dy = dirY;
+  // Normalize direction into unit steps to prevent multi-cell tunneling
+  let dx = Math.sign(dirX);
+  let dy = Math.sign(dirY);
 
   const points = [{ col, row }];
   const bounces = [];
@@ -151,11 +198,12 @@ export function traceHarmonicPath({
     return { points, bounces, d2: 0, outcome: { type: 'OOB' } };
   }
 
+  const spatial = lookup || buildCollisionLookup({ bumpers, knots, bells, cols });
   const visitedStates = new Set();
   let steps = 0;
 
   while (steps < maxSteps) {
-    const stateKey = `${col},${row},${dx},${dy}`;
+    const stateKey = (row * cols + col) * 8 + encodeDir(dx, dy);
     if (visitedStates.has(stateKey)) {
       return { points, bounces, d2: steps, outcome: { type: 'LOOP' } };
     }
@@ -166,33 +214,35 @@ export function traceHarmonicPath({
     steps += 1;
 
     if (col < 0 || col >= cols || row < 0 || row >= rows) {
-      points.push({ col, row });
+      // Clamp visual wall-impact endpoint cleanly to the terrace border
+      points.push({
+        col: clamp(col, -0.45, cols - 0.55),
+        row: clamp(row, -0.45, rows - 0.55),
+      });
       return { points, bounces, d2: steps, outcome: { type: 'OOB' } };
     }
 
     points.push({ col, row });
 
-    // Check blocking branch knot collision
-    const hitKnot = knots.find(
-      (k) => k.col === col && k.row === row && k.isBlocking()
-    );
-    if (hitKnot) {
-      return { points, bounces, d2: steps, outcome: { type: 'KNOT', knot: hitKnot } };
+    const cell = spatial.get(row * cols + col);
+    if (!cell) continue;
+
+    // Priority 1: Blocking branch knot stops the wave
+    if (cell.knot && cell.knot.isBlocking()) {
+      return { points, bounces, d2: steps, outcome: { type: 'KNOT', knot: cell.knot } };
     }
 
-    // Check target bell arrival
-    const hitBell = bells.find((b) => b.col === col && b.row === row);
-    if (hitBell) {
-      return { points, bounces, d2: steps, outcome: { type: 'BELL', bell: hitBell } };
+    // Priority 2: Target bell captures the harmonic wave
+    if (cell.bell) {
+      return { points, bounces, d2: steps, outcome: { type: 'BELL', bell: cell.bell } };
     }
 
-    // Check 45° angled bumper wall rebound
-    const hitBumper = bumpers.find((b) => b.col === col && b.row === row);
-    if (hitBumper) {
-      const nextDir = reflectDirection(dx, dy, hitBumper.slash);
+    // Priority 3: 45° angled bumper wall redirects the wave
+    if (cell.bumper) {
+      const nextDir = reflectDirection(dx, dy, cell.bumper.slash);
       dx = nextDir.dx;
       dy = nextDir.dy;
-      bounces.push({ col, row, bumper: hitBumper, step: steps });
+      bounces.push({ col, row, bumper: cell.bumper, step: steps });
     }
   }
 

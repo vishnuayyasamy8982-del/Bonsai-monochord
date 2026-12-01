@@ -10,6 +10,8 @@ import {
   CANVAS_H,
   clamp,
   gridToWorld,
+  isPointInsidePlayfield,
+  buildCollisionLookup,
   simplifyRatio,
   traceHarmonicPath,
 } from './physics.js';
@@ -86,6 +88,7 @@ export class Game {
 
     // Reusable caches and pre-bound objects to avoid per-frame GC allocations
     this._sightlineCache = new Map();
+    this._collisionLookup = null;
     this._monochordCallbacks = {
       onBounce: (_bumper, col, row) => {
         this.audio.playBounce();
@@ -258,6 +261,18 @@ export class Game {
 
   _invalidateSightlines() {
     this._sightlineCache.clear();
+    this._collisionLookup = null;
+  }
+
+  _getCollisionLookup() {
+    if (!this._collisionLookup) {
+      this._collisionLookup = buildCollisionLookup({
+        bumpers: this.bumpers,
+        knots: this.knots,
+        bells: this.bells,
+      });
+    }
+    return this._collisionLookup;
   }
 
   _hasActivePulse() {
@@ -273,6 +288,11 @@ export class Game {
     this.bumpers = cfg.bumpers.map((bmp) => new BumperWall(bmp));
     this.knots = cfg.knots.map((k) => new BranchKnot(k));
     this.bells = cfg.bells.map((bell) => new TargetBell(bell));
+
+    for (let i = 0; i < this.bridges.length; i++) {
+      const bridge = this.bridges[i];
+      bridge.constrainToPlatform(this.getMonochordForBridge(bridge));
+    }
     this._invalidateSightlines();
   }
 
@@ -308,6 +328,7 @@ export class Game {
       bumpers: this.bumpers,
       knots: activeKnots,
       bells: this.bells,
+      lookup: ignoreSprouts ? null : this._getCollisionLookup(),
     });
     const ratio = simplifyRatio(d1, trace.d2);
     const result = { mono, d1, trace, ratio };
@@ -342,7 +363,7 @@ export class Game {
     const mono = this.getMonochordForBridge(bridge);
     if (mono.activePulse) return;
 
-    const bounds = bridge.getValidBounds(this.bridges);
+    const bounds = bridge.getValidBounds(this.bridges, Infinity, bridge.col, this.knots);
     const targetCol = clamp(bridge.col + deltaCol, bounds.min, bounds.max);
     const cost = Math.abs(targetCol - bridge.col);
     if (cost === 0) {
@@ -521,9 +542,18 @@ export class Game {
         this._handleGameOver('Your vibrating string snapped after striking too many branch knots.');
         return;
       }
-    } else {
+    } else if (outcome.type === 'LOOP') {
+      if (mono) mono.dampenVibration();
       this.audio.playKnotHit();
-      this.ui.showToast('Wave dispersed into the garden mist — adjust your bridge or bumper.', 'error');
+      const lastPt = traceResult.points[traceResult.points.length - 1];
+      if (lastPt) this._spawnGridParticles(lastPt.col, lastPt.row, '#e9c46a', 12);
+      this.ui.showToast('Infinite rebound loop — rotate a bumper or shift the bridge.', 'error');
+    } else {
+      if (mono) mono.dampenVibration();
+      this.audio.playKnotHit();
+      const lastPt = traceResult.points[traceResult.points.length - 1];
+      if (lastPt) this._spawnGridParticles(lastPt.col, lastPt.row, '#b7c7b8', 10);
+      this.ui.showToast('Wave dispersed at terrace wall — adjust your bridge or bumper.', 'error');
     }
 
     // Check out-of-moves lock condition after resolving pluck
@@ -790,6 +820,7 @@ export class Game {
       if (e.button !== undefined && e.button !== 0) return;
       this.audio.unlock();
       const { x, y } = this._canvasCoords(e);
+      if (!isPointInsidePlayfield(x, y, 28)) return;
 
       // 1. Prune mode or clicking a sprout knot directly
       const hitKnot = this.knots.find((k) => k.containsWorldPoint(x, y));
@@ -841,7 +872,7 @@ export class Game {
 
       if (this.dragBridge) {
         const prevCol = this.dragBridge.col;
-        this.dragBridge.updateDrag(x, this.player.movesLeft, this.bridges);
+        this.dragBridge.updateDrag(x, this.player.movesLeft, this.bridges, this.knots);
         if (this.dragBridge.col !== prevCol) {
           const mono = this.getMonochordForBridge(this.dragBridge);
           mono.triggerSympatheticVibration(mono.getLengthToBridge(this.dragBridge.col), 1.8);
@@ -852,19 +883,30 @@ export class Game {
         return;
       }
 
+      if (!isPointInsidePlayfield(x, y, 28)) {
+        for (let i = 0; i < this.bridges.length; i++) this.bridges[i].hovered = false;
+        for (let i = 0; i < this.bumpers.length; i++) this.bumpers[i].hovered = false;
+        for (let i = 0; i < this.knots.length; i++) this.knots[i].hovered = false;
+        this.canvas.style.cursor = 'default';
+        return;
+      }
+
       let cursor = 'default';
-      this.bridges.forEach((b) => {
+      for (let i = 0; i < this.bridges.length; i++) {
+        const b = this.bridges[i];
         b.hovered = b.containsWorldPoint(x, y);
         if (b.hovered) cursor = 'grab';
-      });
-      this.bumpers.forEach((bmp) => {
+      }
+      for (let i = 0; i < this.bumpers.length; i++) {
+        const bmp = this.bumpers[i];
         bmp.hovered = bmp.containsWorldPoint(x, y);
         if (bmp.hovered && bmp.adjustable) cursor = 'pointer';
-      });
-      this.knots.forEach((k) => {
+      }
+      for (let i = 0; i < this.knots.length; i++) {
+        const k = this.knots[i];
         k.hovered = k.containsWorldPoint(x, y);
         if (k.hovered && k.canPrune()) cursor = 'pointer';
-      });
+      }
       this.canvas.style.cursor = cursor;
     });
 

@@ -92,3 +92,13 @@
 - [x] Improved keyboard movement (`js/game.js`): throttled key-repeat (`150ms`), ignored modifier combos (`Ctrl`/`Meta`/`Alt`), disabled repeat triggers on action keys (`Space`/`Tab`/`F`/`E`/`P`/`R`), and added `ArrowUp`/`ArrowDown`/`W`/`S` lane switching.
 - [x] Enforced strict movement & collision boundaries (`Bridge.getValidBounds`) preventing bridges from leaving `minCol..maxCol`, exceeding `movesLeft`, or crossing sibling bridges on shared rails, with tactile boundary bump feedback (`triggerBoundaryBump`).
 - [x] Enhanced active selection feedback with pulsing gold aura, directional chevrons (`‹` / `›` dimmed at boundaries), and smooth vertical lift animation (`lift`).
+
+---
+
+## Phase 07: Collision Detection Improvements
+
+- [x] Replaced O(N) per-step entity array scans inside `traceHarmonicPath` with an O(1) cached spatial lookup map (`buildCollisionLookup`) and packed integer state keys.
+- [x] Added swept unit-step direction normalization (`Math.sign`) in `traceHarmonicPath` and `0.45`-cell sub-stepping inside `Monochord.update` to prevent pulse-to-bumper and pulse-to-obstacle tunneling on large frame deltas.
+- [x] Added `Bridge.constrainToPlatform` (enforcing host `Monochord` track limits and anchor peg clearance) and blocking rail-knot collision checks inside `Bridge.getValidBounds`.
+- [x] Added `isPointInsidePlayfield` early-out for pointer hit-testing and distinct collision responses for `OOB` terrace-wall dispersion vs. `LOOP` infinite rebounds.
+- [x] Verified all major collision scenarios in `tests/verify.mjs` (`testCollisionDetectionPhase07`) and live browser playthroughs.

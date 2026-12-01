@@ -7,6 +7,8 @@ import {
   computeWaveFrequency,
   computeStandingWaveY,
   interpolatePathPoint,
+  buildCollisionLookup,
+  isPointInsidePlayfield,
   GRID,
   gridToWorld,
 } from '../js/physics.js';
@@ -337,10 +339,99 @@ function testMonochordPhysicsAndMovementScenarios() {
   assert.equal(midRight.vy, 0);
 }
 
+function testCollisionDetectionPhase07() {
+  // 1. Anti-tunneling: oversized direction vector (-5) must still hit intermediate knot
+  const wallKnot = [new BranchKnot({ id: 'wk1', col: 5, row: 6, kind: 'bark' })];
+  const sweptTrace = traceHarmonicPath({
+    startCol: 5,
+    startRow: 9,
+    dirX: 0,
+    dirY: -5,
+    knots: wallKnot,
+  });
+  assert.equal(sweptTrace.outcome.type, 'KNOT');
+  assert.equal(sweptTrace.d2, 3);
+
+  // 2. Spatial collision lookup prioritizes KNOT > BELL > BUMPER at shared coordinates
+  const lookup = buildCollisionLookup({
+    bumpers: [new BumperWall({ id: 'bmp', col: 4, row: 4, slash: '/' })],
+    bells: [new TargetBell({ id: 'b', col: 4, row: 4, targetA: 1, targetB: 2 })],
+    knots: [new BranchKnot({ id: 'k', col: 4, row: 4, kind: 'bark' })],
+  });
+  const sharedTrace = traceHarmonicPath({
+    startCol: 4,
+    startRow: 6,
+    dirX: 0,
+    dirY: -1,
+    lookup,
+  });
+  assert.equal(sharedTrace.outcome.type, 'KNOT');
+
+  // 3. Monochord.update large dt sub-steps multiple bounces without tunneling
+  const multiBumpers = [
+    new BumperWall({ id: 'mb1', col: 5, row: 7, slash: '/' }),
+    new BumperWall({ id: 'mb2', col: 7, row: 7, slash: '/' }),
+  ];
+  const multiBell = [new TargetBell({ id: 'mbell', col: 7, row: 5, targetA: 2, targetB: 3 })];
+  const multiTrace = traceHarmonicPath({
+    startCol: 5,
+    startRow: 9,
+    dirX: 0,
+    dirY: -1,
+    bumpers: multiBumpers,
+    bells: multiBell,
+  });
+  const mono = new Monochord(LEVELS[1].monochords[0]);
+  let bounceCount = 0;
+  let reached = false;
+  mono.triggerPluck(multiTrace, 4, () => {
+    reached = true;
+  });
+  // Single huge 1.0s frame step (13.5 cells) must still trigger BOTH bounces sequentially
+  mono.update(1.0, {
+    onBounce: () => {
+      bounceCount += 1;
+    },
+  });
+  assert.equal(bounceCount, 2);
+  assert.equal(reached, true);
+
+  // 4. Bridge-to-platform & Bridge-to-rail-knot collision constraints
+  const hostMono = new Monochord({
+    id: 'm_host',
+    label: 'Host',
+    anchorCol: 2,
+    row: 8,
+    trackMinCol: 3,
+    trackMaxCol: 10,
+  });
+  const wildBridge = new Bridge({
+    id: 'b_wild',
+    monochordId: 'm_host',
+    startCol: 5,
+    row: 2, // wrong row intentionally
+    minCol: 0, // outside platform intentionally
+    maxCol: 18,
+  });
+  wildBridge.constrainToPlatform(hostMono);
+  assert.equal(wildBridge.row, 8);
+  assert.equal(wildBridge.minCol, 3);
+  assert.equal(wildBridge.maxCol, 10);
+
+  const railKnot = [new BranchKnot({ id: 'rk', col: 8, row: 8, kind: 'bark' })];
+  const railBounds = wildBridge.getValidBounds([], Infinity, wildBridge.col, railKnot);
+  assert.equal(railBounds.max, 7);
+
+  // 5. Playfield bounds helper skips out-of-playfield pointer checks
+  assert.equal(isPointInsidePlayfield(10, 10), false);
+  assert.equal(isPointInsidePlayfield(GRID.x + 100, GRID.y + 100), true);
+}
+
 testMathAndReflection();
 testLevel1Solvability();
 testLevel2SolvabilityAndGrowth();
 testResourceManagement();
 testEngineConsistency();
 testMonochordPhysicsAndMovementScenarios();
+testCollisionDetectionPhase07();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');

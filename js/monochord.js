@@ -122,34 +122,48 @@ export class Monochord {
     if (this.activePulse) {
       const pulse = this.activePulse;
       const maxIdx = pulse.points.length - 1;
-      pulse.progress += pulse.speed * dt;
+      // Sub-step large deltas so pulse progress never skips more than 0.45 cells per check
+      const totalAdvance = pulse.speed * dt;
+      const subSteps = Math.max(1, Math.ceil(totalAdvance / 0.45));
+      const subAdvance = totalAdvance / subSteps;
+
+      for (let s = 0; s < subSteps; s++) {
+        pulse.progress += subAdvance;
+
+        while (pulse.nextBounceIdx < pulse.bounces.length) {
+          const b = pulse.bounces[pulse.nextBounceIdx];
+          if (pulse.progress < b.step) break;
+          pulse.nextBounceIdx += 1;
+          b.bumper.triggerHit();
+          if (callbacks && callbacks.onBounce) {
+            callbacks.onBounce(b.bumper, b.col, b.row);
+          }
+        }
+
+        if (pulse.progress >= maxIdx) {
+          pulse.progress = maxIdx;
+          interpolatePathPoint(pulse.points, pulse.progress, pulse.speed, this._pulseKinematics);
+          pulse.worldX = this._pulseKinematics.worldX;
+          pulse.worldY = this._pulseKinematics.worldY;
+          pulse.vx = this._pulseKinematics.vx;
+          pulse.vy = this._pulseKinematics.vy;
+
+          const result = pulse.traceResult;
+          const d1 = pulse.d1;
+          const done = pulse.onComplete;
+          this.activePulse = null;
+          if (done) {
+            done(result, d1);
+          }
+          return;
+        }
+      }
 
       interpolatePathPoint(pulse.points, pulse.progress, pulse.speed, this._pulseKinematics);
       pulse.worldX = this._pulseKinematics.worldX;
       pulse.worldY = this._pulseKinematics.worldY;
       pulse.vx = this._pulseKinematics.vx;
       pulse.vy = this._pulseKinematics.vy;
-
-      // Trigger bumper sparks sequentially as pulse crosses bounce steps
-      while (pulse.nextBounceIdx < pulse.bounces.length) {
-        const b = pulse.bounces[pulse.nextBounceIdx];
-        if (pulse.progress < b.step) break;
-        pulse.nextBounceIdx += 1;
-        b.bumper.triggerHit();
-        if (callbacks && callbacks.onBounce) {
-          callbacks.onBounce(b.bumper, b.col, b.row);
-        }
-      }
-
-      if (pulse.progress >= maxIdx) {
-        const result = pulse.traceResult;
-        const d1 = pulse.d1;
-        const done = pulse.onComplete;
-        this.activePulse = null;
-        if (done) {
-          done(result, d1);
-        }
-      }
     }
   }
 
