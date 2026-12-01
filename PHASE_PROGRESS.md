@@ -1,0 +1,22 @@
+# PHASE PROGRESS — G1475: Bonsai Monochord
+
+- [x] **PHASE 1: Project Initialization** — Created `bonsai-monochord/` directory tree (`assets/`, `css/`, `js/`), `.gitignore`, `package.json`, and SVG crest.
+- [x] **PHASE 2: Game Architecture** — Implemented modular ES6+ engine (`main.js`, `game.js`, `physics.js`, `player.js`, `ui.js`) with `requestAnimationFrame` loop and clean state machine.
+- [x] **PHASE 3: Main Menu** — Built Main Menu with title, Play Terrace, Level Selection, Instructions & Ratios, and Settings overlays.
+- [x] **PHASE 4: Game Environment** — Rendered layered misty mountains, bonsai trees, mossy stone terrace deck, split-lane divider, and floating blossom petals.
+- [x] **PHASE 5: Monochord System** — Implemented calibrated cedar rails, fret notches, tuning pegs, standing-wave vibration, and travelling harmonic pulse animation (`monochord.js`).
+- [x] **PHASE 6: Movable Bridges** — Implemented wooden *koma* bridges supporting smooth mouse drag-and-snap and keyboard step movement (`bridge.js`).
+- [x] **PHASE 7: Physics System** — Built grid/world coordinate transforms, ray-stepping wave propagation, collision detection, and `-0`-safe direction handling (`physics.js`).
+- [x] **PHASE 8: Angled Bumper Walls** — Added fixed 45° stone bumpers and rotatable bamboo bumpers (`/` and `\`) with ripple feedback (`obstacles.js`).
+- [x] **PHASE 9: String Division Mechanics** — Implemented exact GCD-simplified `d₁ : d₂` ratio division and target bell matching.
+- [x] **PHASE 10: Branch Knot Obstacles** — Implemented unprunable Ancient Bark Knots and move-driven Overgrowing Sprout Knots.
+- [x] **PHASE 11: Resource Management** — Connected bridge moves, bumper rotations, Prune Shears, String Integrity, and score bonuses (`player.js`).
+- [x] **PHASE 12: Level 1** — Built guided beginner stage "Morning Terrace" (`1:2` target, 3-step live guide).
+- [x] **PHASE 13: Level 2** — Built complex dual-target stage "Twin Lanterns" (`2:3` & `3:4`, split lanes, rotatable bamboo bumper, overgrowing sprouts, `75s` timer).
+- [x] **PHASE 14: HUD System** — Implemented live HUD for level, target/current ratio, harmony progress bar, score, timer, moves, shears, and integrity.
+- [x] **PHASE 15: Sound Effects** — Added Web Audio API pentatonic BGM and pitch-accurate koto pluck, slide, bounce, prune, knot hit, and bell chime SFX (`audio.js`).
+- [x] **PHASE 16: Game States** — Implemented Menu, Playing, Paused, Level Complete, Game Over, and Instant Restart (`R`).
+- [x] **PHASE 17: Animations and Visual Effects** — Added standing string waves, bumper shockwaves, blossom petals, and particle bursts.
+- [x] **PHASE 18: UI/UX Improvements** — Polished responsive layouts, accessible dialog roles, button feedback, toast notifications, and compact-card spacing.
+- [x] **PHASE 19: Testing and Bug Fixing** — Fixed `-0` reflection bug, ran `tests/verify.mjs` (all passing), and completed full live browser QA across Level 1, Level 2, menus, pause, and restart with zero console errors.
+- [x] **PHASE 20: Final Delivery and GitHub** — Completed `README.md`, verified all files and tests, initialized Git, committed completed work, and checked remote configuration.

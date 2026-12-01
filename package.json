@@ -1,0 +1,21 @@
+{
+  "name": "bonsai-monochord",
+  "version": "1.0.0",
+  "description": "G1475 - Bonsai Monochord: A 2D HTML5 Canvas canopy-pruning monochord resource-management puzzle game.",
+  "main": "js/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "npx serve .",
+    "test": "node tests/verify.mjs"
+  },
+  "keywords": [
+    "html5",
+    "canvas",
+    "game",
+    "puzzle",
+    "bonsai",
+    "monochord",
+    "resource-management"
+  ],
+  "license": "MIT"
+}

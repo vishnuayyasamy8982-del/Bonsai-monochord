@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bonsai Monochord — G1475</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top HUD (visible during gameplay / pause) -->
+    <header id="hud-top" class="hud-top hidden" aria-label="Game Heads Up Display">
+      <div class="hud-group hud-left">
+        <div class="hud-pill hud-level">
+          <span class="hud-label">TERRACE</span>
+          <span id="hud-level-name" class="hud-value">L1: Morning Terrace</span>
+        </div>
+        <div class="hud-pill hud-ratios">
+          <div class="ratio-pair">
+            <span class="hud-label">TARGET</span>
+            <span id="hud-target-ratio" class="hud-value ratio-target">1 : 2</span>
+          </div>
+          <div class="ratio-divider"></div>
+          <div class="ratio-pair">
+            <span class="hud-label">CURRENT</span>
+            <span id="hud-current-ratio" class="hud-value ratio-current">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-pill hud-progress-wrap">
+          <div class="progress-header">
+            <span class="hud-label">HARMONY</span>
+            <span id="hud-progress-text" class="hud-value">0 / 1</span>
+          </div>
+          <div class="progress-track">
+            <div id="hud-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value mono">0</span>
+        </div>
+        <div class="hud-pill" id="hud-timer-pill">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-value mono">02:00</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-pill" title="Remaining Bridge Steps">
+          <span class="hud-label">MOVES</span>
+          <span id="hud-moves" class="hud-value mono">24</span>
+        </div>
+        <div class="hud-pill" title="Prune Shears (trim sprouting knots)">
+          <span class="hud-label">SHEARS</span>
+          <span id="hud-shears" class="hud-value mono">2</span>
+        </div>
+        <div class="hud-pill" title="String Integrity">
+          <span class="hud-label">STRING</span>
+          <span id="hud-integrity" class="hud-value integrity-dots">●●●</span>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-hud-mute" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-hud-restart" class="icon-btn" title="Restart Level (R)" aria-label="Restart Level">↺</button>
+          <button id="btn-hud-pause" class="icon-btn" title="Pause (P / Esc)" aria-label="Pause Game">⏸</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Playfield Stage -->
+    <main id="stage-container">
+      <div id="canvas-wrap">
+        <canvas id="game-canvas" width="1200" height="680"></canvas>
+
+        <!-- Floating Feedback Banner -->
+        <div id="feedback-toast" class="feedback-toast hidden" role="status" aria-live="polite"></div>
+
+        <!-- Level 1 Guided Tutorial Card / Level 2 Objective Banner -->
+        <div id="tutorial-banner" class="tutorial-banner hidden">
+          <span id="tutorial-step-badge" class="tutorial-badge">GUIDE 1/3</span>
+          <span id="tutorial-text">Drag the wooden bridge or press ← / → to move along the monochord string.</span>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar (visible during gameplay) -->
+      <footer id="hud-bottom" class="hud-bottom hidden">
+        <div class="control-cluster">
+          <button id="btn-pluck" class="action-btn primary-action">
+            <span class="btn-icon">〰</span>
+            <span>Pluck String</span>
+            <kbd>Space</kbd>
+          </button>
+          <button id="btn-switch-bridge" class="action-btn">
+            <span class="btn-icon">⇄</span>
+            <span>Switch Bridge</span>
+            <kbd>Tab</kbd>
+          </button>
+          <button id="btn-flip-bumper" class="action-btn">
+            <span class="btn-icon">⟋</span>
+            <span>Rotate Bamboo</span>
+            <kbd>F</kbd>
+          </button>
+          <button id="btn-prune-mode" class="action-btn">
+            <span class="btn-icon">✂</span>
+            <span>Prune Knot</span>
+            <kbd>E</kbd>
+          </button>
+        </div>
+        <div class="control-hint">
+          <span>Move Bridge: <strong>Drag</strong> or <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></span>
+          <span class="dot-sep">•</span>
+          <span>Restart: <kbd>R</kbd></span>
+        </div>
+      </footer>
+
+      <!-- OVERLAY: Main Menu -->
+      <section id="screen-menu" class="overlay-screen active" aria-label="Main Menu">
+        <div class="menu-backdrop-decor"></div>
+        <div class="panel menu-card">
+          <div class="game-emblem">
+            <span class="emblem-tag">G1475 • ZEN RESOURCE PUZZLE</span>
+            <h1 class="game-title">Bonsai Monochord</h1>
+            <p class="game-subtitle">Divide vibrating strings across miniature bonsai terraces using angled stone rebounds while pruning away overgrowing branch knots.</p>
+          </div>
+          <nav class="menu-nav" aria-label="Main Menu Navigation">
+            <button id="btn-play" class="menu-btn primary">
+              <span>Play Terrace</span>
+              <span class="btn-arrow">→</span>
+            </button>
+            <button id="btn-levels" class="menu-btn">
+              <span>Level Selection</span>
+              <span class="btn-arrow">◈</span>
+            </button>
+            <button id="btn-instructions" class="menu-btn">
+              <span>Instructions &amp; Ratios</span>
+              <span class="btn-arrow">?</span>
+            </button>
+            <button id="btn-settings" class="menu-btn">
+              <span>Settings</span>
+              <span class="btn-arrow">⚙</span>
+            </button>
+          </nav>
+          <div class="menu-footer">
+            <span>Mouse &amp; Keyboard Supported</span>
+            <span>•</span>
+            <span>2 Handcrafted Terraces</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: Level Selection -->
+      <section id="screen-levels" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Level Selection">
+        <div class="panel modal-card wide-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">SELECT TERRACE</span>
+              <h2>Bonsai Garden Stages</h2>
+            </div>
+            <button id="btn-levels-back" class="close-btn" aria-label="Back to Menu">✕</button>
+          </div>
+          <div id="level-cards-grid" class="level-grid">
+            <!-- Populated dynamically by ui.js -->
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: Instructions -->
+      <section id="screen-instructions" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Instructions">
+        <div class="panel modal-card wide-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">HOW TO PLAY</span>
+              <h2>Harmony, Ratios &amp; Pruning</h2>
+            </div>
+            <button id="btn-instructions-back" class="close-btn" aria-label="Back to Menu">✕</button>
+          </div>
+          <div class="instructions-grid">
+            <div class="inst-block">
+              <h3>1. Move Bridges &amp; Divide Strings</h3>
+              <p>Slide each wooden bridge along its monochord rail. The distance from the <strong>Anchor Peg</strong> to the <strong>Bridge</strong> is length <code>d₁</code>. When plucked, the vibration rebounds off <strong>45° Angled Bumper Walls</strong> to reach a <strong>Resonance Bell</strong> along path <code>d₂</code>.</p>
+              <p class="formula-box">Exact Ratio = simplify( d₁ : d₂ )</p>
+            </div>
+            <div class="inst-block">
+              <h3>2. Avoid &amp; Prune Branch Knots</h3>
+              <p><strong>Ancient Bark Knots</strong> block paths permanently—route around them using angled bumper rebounds! <strong>Overgrowing Sprout Knots</strong> swell as you spend moves. Spend a <strong>Prune Shear</strong> (click a sprout or press <kbd>E</kbd>) to trim them back.</p>
+            </div>
+            <div class="inst-block">
+              <h3>3. Manage Your Resources</h3>
+              <ul>
+                <li><strong>Moves:</strong> Every net step a bridge shifts (or flipping an adjustable bamboo bumper) uses 1 Move.</li>
+                <li><strong>String Integrity:</strong> Hitting a knot when plucking damages 1 Integrity (3 max).</li>
+                <li><strong>Timer:</strong> Harmonize all target bells before dusk falls!</li>
+              </ul>
+            </div>
+            <div class="inst-block">
+              <h3>4. Controls</h3>
+              <ul class="controls-list">
+                <li><span>Drag Wooden Bridge / <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd></span><span>Slide Bridge</span></li>
+                <li><span>Click Pluck / <kbd>Space</kbd></span><span>Pluck Active String</span></li>
+                <li><span>Click Bridge / <kbd>Tab</kbd> or <kbd>1</kbd>/<kbd>2</kbd></span><span>Switch Active Bridge</span></li>
+                <li><span>Click Bamboo Bumper / <kbd>F</kbd></span><span>Rotate Adjustable Bumper</span></li>
+                <li><span>Click Sprout Knot / <kbd>E</kbd></span><span>Prune Overgrowing Knot</span></li>
+                <li><span><kbd>P</kbd> or <kbd>Esc</kbd> / <kbd>R</kbd></span><span>Pause / Instant Restart</span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button id="btn-instructions-play" class="menu-btn primary compact">Start Level 1 →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: Settings -->
+      <section id="screen-settings" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Settings">
+        <div class="panel modal-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">AUDIO &amp; PREFERENCES</span>
+              <h2>Garden Settings</h2>
+            </div>
+            <button id="btn-settings-back" class="close-btn" aria-label="Back">✕</button>
+          </div>
+          <div class="settings-list">
+            <div class="setting-row">
+              <label for="setting-mute">Mute All Audio</label>
+              <input type="checkbox" id="setting-mute" class="toggle-input" />
+            </div>
+            <div class="setting-row">
+              <label for="setting-master">Master Volume <span id="val-master" class="mono">80%</span></label>
+              <input type="range" id="setting-master" min="0" max="100" value="80" />
+            </div>
+            <div class="setting-row">
+              <label for="setting-bgm">Ambient Music Volume <span id="val-bgm" class="mono">55%</span></label>
+              <input type="range" id="setting-bgm" min="0" max="100" value="55" />
+            </div>
+            <div class="setting-row">
+              <label for="setting-sfx">Sound Effects Volume <span id="val-sfx" class="mono">85%</span></label>
+              <input type="range" id="setting-sfx" min="0" max="100" value="85" />
+            </div>
+            <div class="setting-row">
+              <label for="setting-guide-line">Show Harmonic Sightline Preview</label>
+              <input type="checkbox" id="setting-guide-line" class="toggle-input" checked />
+            </div>
+            <div class="setting-row">
+              <label for="setting-reduced-motion">Gentle Petals (Reduced Motion)</label>
+              <input type="checkbox" id="setting-reduced-motion" class="toggle-input" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button id="btn-settings-done" class="menu-btn primary compact">Save &amp; Close</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: Pause -->
+      <section id="screen-pause" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Game Paused">
+        <div class="panel modal-card compact-card">
+          <span class="eyebrow">TERRACE PAUSED</span>
+          <h2>Take a Breath</h2>
+          <div class="stack-actions">
+            <button id="btn-resume" class="menu-btn primary">Resume</button>
+            <button id="btn-pause-restart" class="menu-btn">Restart Level</button>
+            <button id="btn-pause-settings" class="menu-btn">Settings</button>
+            <button id="btn-pause-menu" class="menu-btn danger">Quit to Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: Level Complete -->
+      <section id="screen-complete" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Level Complete">
+        <div class="panel modal-card">
+          <span class="eyebrow success-text">RESONANCE ACHIEVED</span>
+          <h2 id="complete-title">Terrace Harmonized!</h2>
+          <div id="complete-stars" class="stars-row" aria-label="Star Rating">★★★</div>
+          <div id="complete-breakdown" class="breakdown-box"></div>
+          <div class="stack-actions">
+            <button id="btn-next-level" class="menu-btn primary">Next Terrace →</button>
+            <button id="btn-complete-replay" class="menu-btn">Replay Terrace</button>
+            <button id="btn-complete-menu" class="menu-btn">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: Game Over -->
+      <section id="screen-gameover" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Game Over">
+        <div class="panel modal-card compact-card">
+          <span class="eyebrow danger-text">HARMONY BROKEN</span>
+          <h2 id="gameover-title">String Silence</h2>
+          <p id="gameover-reason" class="gameover-reason">You ran out of pruning moves before harmonizing the terrace.</p>
+          <div class="stack-actions">
+            <button id="btn-gameover-restart" class="menu-btn primary">Instant Restart (R)</button>
+            <button id="btn-gameover-levels" class="menu-btn">Level Selection</button>
+            <button id="btn-gameover-menu" class="menu-btn">Main Menu</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

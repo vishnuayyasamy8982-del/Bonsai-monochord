@@ -1,0 +1,378 @@
+/**
+ * obstacles.js
+ * Angled Bumper Walls (45° reflectors), Branch Knots (static bark & overgrowing sprouts),
+ * and Target Resonance Bells.
+ */
+
+import { gridToWorld } from './physics.js';
+
+export class BumperWall {
+  constructor(config) {
+    this.id = config.id;
+    this.col = config.col;
+    this.row = config.row;
+    this.slash = config.slash; // '/' or '\\'
+    this.adjustable = Boolean(config.adjustable);
+    this.hitTimer = 0;
+    this.hovered = false;
+  }
+
+  toggle() {
+    if (!this.adjustable) return false;
+    this.slash = this.slash === '/' ? '\\' : '/';
+    this.hitTimer = 0.28;
+    return true;
+  }
+
+  triggerHit() {
+    this.hitTimer = 0.45;
+  }
+
+  containsWorldPoint(wx, wy) {
+    const pos = gridToWorld(this.col, this.row);
+    return Math.hypot(wx - pos.x, wy - pos.y) <= 24;
+  }
+
+  update(dt) {
+    if (this.hitTimer > 0) {
+      this.hitTimer = Math.max(0, this.hitTimer - dt);
+    }
+  }
+
+  draw(ctx) {
+    const pos = gridToWorld(this.col, this.row);
+    const x = pos.x;
+    const y = pos.y;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Pedestal shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (this.adjustable) {
+      ctx.strokeStyle = this.hovered
+        ? 'rgba(233, 196, 106, 0.95)'
+        : 'rgba(233, 196, 106, 0.42)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Rebound ripple ring
+    if (this.hitTimer > 0) {
+      const p = 1 - this.hitTimer / 0.45;
+      ctx.strokeStyle = `rgba(149, 213, 178, ${1 - p})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14 + p * 20, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Rotate 45° or -45° depending on slash
+    const angle = this.slash === '/' ? -Math.PI / 4 : Math.PI / 4;
+    ctx.rotate(angle);
+
+    // Bumper plank (polished stone for fixed, golden bamboo for adjustable)
+    const plankGrad = ctx.createLinearGradient(-20, -5, 20, 5);
+    if (this.adjustable) {
+      plankGrad.addColorStop(0, '#e9c46a');
+      plankGrad.addColorStop(0.5, '#d4a373');
+      plankGrad.addColorStop(1, '#9c6644');
+    } else {
+      plankGrad.addColorStop(0, '#8fa399');
+      plankGrad.addColorStop(0.5, '#62786e');
+      plankGrad.addColorStop(1, '#3c4d45');
+    }
+
+    ctx.fillStyle = plankGrad;
+    ctx.strokeStyle = this.hitTimer > 0 ? '#fff3b0' : '#1b2620';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-21, -5, 42, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Center pivot pin on adjustable bamboo bumpers
+    if (this.adjustable) {
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+export class BranchKnot {
+  constructor(config) {
+    this.id = config.id;
+    this.col = config.col;
+    this.row = config.row;
+    this.kind = config.kind || 'bark'; // 'bark' (permanent) | 'sprout' (prunable & move-driven growth)
+    this.stage = config.kind === 'bark' ? 2 : (config.initialStage ?? 1);
+    this.growEveryMoves = config.growEveryMoves || 0;
+    this.movesCounter = 0;
+    this.hitTimer = 0;
+    this.pruneTimer = 0;
+    this.hovered = false;
+    this.swayPhase = Math.random() * Math.PI * 2;
+  }
+
+  isBlocking() {
+    if (this.kind === 'bark') return true;
+    return this.stage >= 2;
+  }
+
+  canPrune() {
+    return this.kind === 'sprout' && this.stage > 0;
+  }
+
+  onPlayerMove() {
+    if (this.kind !== 'sprout' || this.growEveryMoves <= 0 || this.stage >= 2) {
+      return false;
+    }
+    this.movesCounter += 1;
+    if (this.movesCounter >= this.growEveryMoves) {
+      this.movesCounter = 0;
+      this.stage = Math.min(2, this.stage + 1);
+      return this.stage === 2; // true if just became overgrown
+    }
+    return false;
+  }
+
+  prune() {
+    if (!this.canPrune()) return false;
+    this.stage = 0;
+    this.movesCounter = 0;
+    this.pruneTimer = 0.45;
+    return true;
+  }
+
+  triggerHit() {
+    this.hitTimer = 0.55;
+  }
+
+  containsWorldPoint(wx, wy) {
+    const pos = gridToWorld(this.col, this.row);
+    return Math.hypot(wx - pos.x, wy - pos.y) <= 22;
+  }
+
+  update(dt) {
+    this.swayPhase += dt * 1.8;
+    if (this.hitTimer > 0) this.hitTimer = Math.max(0, this.hitTimer - dt);
+    if (this.pruneTimer > 0) this.pruneTimer = Math.max(0, this.pruneTimer - dt);
+  }
+
+  draw(ctx, pruneMode) {
+    const pos = gridToWorld(this.col, this.row);
+    const x = pos.x;
+    const y = pos.y;
+    const sway = Math.sin(this.swayPhase) * 1.3;
+
+    ctx.save();
+    ctx.translate(x + sway, y);
+
+    if (this.kind === 'bark') {
+      // Ancient gnarled ironwood bark knot (unprunable)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.arc(0, 3, 19, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = this.hitTimer > 0 ? '#a8423f' : '#4a3222';
+      ctx.strokeStyle = this.hitTimer > 0 ? '#ff9994' : '#24170e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const r = i % 2 === 0 ? 18 : 13;
+        const px = Math.cos(ang) * r;
+        const py = Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner wood rings
+      ctx.strokeStyle = '#704e36';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Moss tuft
+      ctx.fillStyle = '#4c7a49';
+      ctx.beginPath();
+      ctx.arc(-6, -8, 5, 0, Math.PI * 2);
+      ctx.arc(5, -9, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Overgrowing sprout knot (prunable)
+      const blocking = this.isBlocking();
+      const radius = this.stage === 0 ? 8 : this.stage === 1 ? 13 : 19;
+
+      if (this.canPrune() && (pruneMode || this.hovered)) {
+        ctx.strokeStyle = '#f2a6b3';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 23, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.fillStyle = blocking
+        ? this.hitTimer > 0
+          ? '#e06c65'
+          : '#386641'
+        : this.stage === 1
+        ? 'rgba(106, 153, 78, 0.72)'
+        : 'rgba(149, 213, 178, 0.35)';
+      ctx.strokeStyle = blocking ? '#a7c957' : '#74c69d';
+      ctx.lineWidth = blocking ? 2.2 : 1.4;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Leaf petals around sprout
+      const leafCount = this.stage === 0 ? 2 : this.stage === 1 ? 4 : 6;
+      ctx.fillStyle = blocking ? '#a7c957' : '#74c69d';
+      for (let i = 0; i < leafCount; i++) {
+        const ang = (i / leafCount) * Math.PI * 2 + this.swayPhase * 0.2;
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(radius + 3, 0, 5, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Growth countdown pill when growing
+      if (this.growEveryMoves > 0 && this.stage < 2) {
+        const left = this.growEveryMoves - this.movesCounter;
+        ctx.fillStyle = 'rgba(15, 25, 19, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(-12, 13, 24, 14, 5);
+        ctx.fill();
+        ctx.fillStyle = left <= 2 ? '#f2a6b3' : '#e9c46a';
+        ctx.font = 'bold 9px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${left}m`, 0, 20);
+      }
+    }
+
+    ctx.restore();
+  }
+}
+
+export class TargetBell {
+  constructor(config) {
+    this.id = config.id;
+    this.label = config.label;
+    this.col = config.col;
+    this.row = config.row;
+    this.targetA = config.targetA;
+    this.targetB = config.targetB;
+    this.harmonized = false;
+    this.pulsePhase = Math.random() * Math.PI * 2;
+    this.flashTimer = 0;
+  }
+
+  get ratioText() {
+    return `${this.targetA} : ${this.targetB}`;
+  }
+
+  markHarmonized() {
+    this.harmonized = true;
+    this.flashTimer = 1.0;
+  }
+
+  triggerMismatchFlash() {
+    this.flashTimer = 0.6;
+  }
+
+  update(dt) {
+    this.pulsePhase += dt * (this.harmonized ? 3.5 : 2.0);
+    if (this.flashTimer > 0) {
+      this.flashTimer = Math.max(0, this.flashTimer - dt);
+    }
+  }
+
+  draw(ctx) {
+    const pos = gridToWorld(this.col, this.row);
+    const x = pos.x;
+    const y = pos.y;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Resonance aura rings
+    const ringR = 22 + Math.sin(this.pulsePhase) * 3;
+    ctx.strokeStyle = this.harmonized
+      ? 'rgba(99, 185, 124, 0.78)'
+      : 'rgba(233, 196, 106, 0.45)';
+    ctx.lineWidth = this.harmonized ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Bell body (Japanese bronze/jade furin)
+    const grad = ctx.createRadialGradient(-4, -5, 3, 0, 0, 18);
+    if (this.harmonized) {
+      grad.addColorStop(0, '#d8f3dc');
+      grad.addColorStop(0.55, '#63b97c');
+      grad.addColorStop(1, '#2d6a4f');
+    } else {
+      grad.addColorStop(0, '#fff3b0');
+      grad.addColorStop(0.55, '#e9c46a');
+      grad.addColorStop(1, '#9c6644');
+    }
+
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#1b2620';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-13, 10);
+    ctx.quadraticCurveTo(-13, -12, 0, -14);
+    ctx.quadraticCurveTo(13, -12, 13, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Hanging clapper
+    ctx.fillStyle = this.harmonized ? '#b7f5c8' : '#f4efe2';
+    ctx.beginPath();
+    ctx.arc(0, 12, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Target ratio badge above bell
+    ctx.fillStyle = this.harmonized ? 'rgba(45, 106, 79, 0.95)' : 'rgba(15, 25, 19, 0.9)';
+    ctx.strokeStyle = this.harmonized ? '#95d5b2' : '#e9c46a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-24, -36, 48, 18, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f4efe2';
+    ctx.font = 'bold 11px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.harmonized ? `✓ ${this.ratioText}` : this.ratioText, 0, -27);
+
+    ctx.restore();
+  }
+}
