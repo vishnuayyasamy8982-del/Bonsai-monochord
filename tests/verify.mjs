@@ -9,6 +9,9 @@ import {
   interpolatePathPoint,
   buildCollisionLookup,
   isPointInsidePlayfield,
+  getBumperAngleRad,
+  reflectAcrossAngle,
+  intersectSegmentWithBumper,
   GRID,
   gridToWorld,
 } from '../js/physics.js';
@@ -427,6 +430,87 @@ function testCollisionDetectionPhase07() {
   assert.equal(isPointInsidePlayfield(GRID.x + 100, GRID.y + 100), true);
 }
 
+function testAngledBumperMechanicsPhase08() {
+  // 1. Multiple bumper angles: '/', '\', '-' (0°), '|' (90°)
+  assert.deepEqual(reflectDirection(0, -1, '-'), { dx: 0, dy: 1 });
+  assert.deepEqual(reflectDirection(1, 0, '|'), { dx: -1, dy: 0 });
+  assert.deepEqual(reflectDirection(1, -1, '-'), { dx: 1, dy: 1 });
+  assert.deepEqual(reflectDirection(1, -1, '|'), { dx: -1, dy: -1 });
+
+  // 2. Arbitrary oblique angle reflection preserves vector norm & satisfies law of reflection
+  const oblique = reflectAcrossAngle(1, 0, Math.PI / 6); // 30° surface
+  const lenSq = oblique.dx * oblique.dx + oblique.dy * oblique.dy;
+  assert.ok(Math.abs(lenSq - 1) < 1e-9);
+  assert.ok(Math.abs(oblique.dx - 0.5) < 1e-9);
+  assert.ok(Math.abs(oblique.dy - Math.sqrt(3) / 2) < 1e-9);
+
+  // 3. Continuous segment intersection prevents passing through angled walls
+  const center = gridToWorld(6, 4);
+  const hit45 = intersectSegmentWithBumper(
+    center.x,
+    center.y + 24,
+    center.x,
+    center.y - 24,
+    center.x,
+    center.y,
+    getBumperAngleRad('/'),
+    22
+  );
+  assert.ok(hit45 !== null);
+  assert.ok(Math.abs(hit45.x - center.x) < 1e-6);
+  assert.ok(Math.abs(hit45.y - center.y) < 1e-6);
+
+  // Ray passing outside bumper halfLength must return null
+  const missRay = intersectSegmentWithBumper(
+    center.x + 30,
+    center.y + 24,
+    center.x + 30,
+    center.y - 24,
+    center.x,
+    center.y,
+    getBumperAngleRad('/'),
+    22
+  );
+  assert.equal(missRay, null);
+
+  // 4. BumperWall smooth rotation, recoil physics, and bounce vector recording
+  const adj = new BumperWall({ id: 'adj', col: 12, row: 6, slash: '/', adjustable: true });
+  assert.equal(adj.toggle(), true);
+  assert.equal(adj.slash, '\\');
+  assert.notEqual(adj.renderAngle, adj.angleRad);
+  for (let i = 0; i < 30; i++) adj.update(1 / 60);
+  assert.ok(Math.abs(adj.renderAngle - adj.angleRad) < 1e-2);
+
+  adj.triggerHit(0, -1);
+  assert.ok(adj.recoilY < 0);
+  for (let i = 0; i < 40; i++) adj.update(1 / 60);
+  assert.equal(adj.recoilY, 0);
+
+  // 5. Verify trace.bounces records exact incoming/outgoing vectors
+  const cfg = LEVELS[1];
+  const bumpers = cfg.bumpers.map((b) => new BumperWall(b));
+  const knots = cfg.knots.map((k) => new BranchKnot(k));
+  const bells = cfg.bells.map((b) => new TargetBell(b));
+  const westTrace = traceHarmonicPath({
+    startCol: 5,
+    startRow: 9,
+    dirX: 0,
+    dirY: -1,
+    bumpers,
+    knots,
+    bells,
+  });
+  assert.equal(westTrace.bounces.length, 2);
+  assert.deepEqual(
+    { inX: westTrace.bounces[0].inDirX, inY: westTrace.bounces[0].inDirY, outX: westTrace.bounces[0].outDirX, outY: westTrace.bounces[0].outDirY },
+    { inX: 0, inY: -1, outX: 1, outY: 0 }
+  );
+  assert.deepEqual(
+    { inX: westTrace.bounces[1].inDirX, inY: westTrace.bounces[1].inDirY, outX: westTrace.bounces[1].outDirX, outY: westTrace.bounces[1].outDirY },
+    { inX: 1, inY: 0, outX: 0, outY: -1 }
+  );
+}
+
 testMathAndReflection();
 testLevel1Solvability();
 testLevel2SolvabilityAndGrowth();
@@ -434,4 +518,5 @@ testResourceManagement();
 testEngineConsistency();
 testMonochordPhysicsAndMovementScenarios();
 testCollisionDetectionPhase07();
+testAngledBumperMechanicsPhase08();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');

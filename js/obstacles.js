@@ -4,28 +4,40 @@
  * and Target Resonance Bells.
  */
 
-import { gridToWorld, isPointNearGridCell } from './physics.js';
+import {
+  gridToWorld,
+  isPointNearGridCell,
+  getBumperAngleRad,
+  lerp,
+} from './physics.js';
 
 export class BumperWall {
   constructor(config) {
     this.id = config.id;
     this.col = config.col;
     this.row = config.row;
-    this.slash = config.slash; // '/' or '\\'
+    this.slash = config.slash; // '/' | '\\' | '-' | '|'
+    this.angleRad = config.angleRad ?? getBumperAngleRad(this.slash);
+    this.renderAngle = this.angleRad;
     this.adjustable = Boolean(config.adjustable);
     this.hitTimer = 0;
+    this.recoilX = 0;
+    this.recoilY = 0;
     this.hovered = false;
   }
 
   toggle() {
     if (!this.adjustable) return false;
     this.slash = this.slash === '/' ? '\\' : '/';
+    this.angleRad = getBumperAngleRad(this.slash);
     this.hitTimer = 0.28;
     return true;
   }
 
-  triggerHit() {
-    this.hitTimer = 0.45;
+  triggerHit(inDirX = 0, inDirY = 0) {
+    this.hitTimer = 0.48;
+    this.recoilX = inDirX * 3.2;
+    this.recoilY = inDirY * 3.2;
   }
 
   containsWorldPoint(wx, wy) {
@@ -33,23 +45,39 @@ export class BumperWall {
   }
 
   update(dt) {
+    if (dt <= 0) return;
     if (this.hitTimer > 0) {
       this.hitTimer = Math.max(0, this.hitTimer - dt);
+    }
+    if (Math.abs(this.recoilX) > 0.02 || Math.abs(this.recoilY) > 0.02) {
+      const damp = Math.exp(-18 * dt);
+      this.recoilX *= damp;
+      this.recoilY *= damp;
+    } else {
+      this.recoilX = 0;
+      this.recoilY = 0;
+    }
+
+    const angleDiff = this.angleRad - this.renderAngle;
+    if (Math.abs(angleDiff) < 1e-3) {
+      this.renderAngle = this.angleRad;
+    } else {
+      this.renderAngle = lerp(this.renderAngle, this.angleRad, 1 - Math.exp(-22 * dt));
     }
   }
 
   draw(ctx) {
     const pos = gridToWorld(this.col, this.row);
-    const x = pos.x;
-    const y = pos.y;
+    const x = pos.x + this.recoilX;
+    const y = pos.y + this.recoilY;
 
     ctx.save();
     ctx.translate(x, y);
 
     // Pedestal shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
     ctx.beginPath();
-    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.arc(0, 2, 19, 0, Math.PI * 2);
     ctx.fill();
 
     if (this.adjustable) {
@@ -64,18 +92,24 @@ export class BumperWall {
       ctx.setLineDash([]);
     }
 
-    // Rebound ripple ring
+    // Dual rebound acoustic shockwave rings on hit
     if (this.hitTimer > 0) {
-      const p = 1 - this.hitTimer / 0.45;
-      ctx.strokeStyle = `rgba(149, 213, 178, ${1 - p})`;
-      ctx.lineWidth = 2.5;
+      const p = 1 - this.hitTimer / 0.48;
+      ctx.strokeStyle = `rgba(149, 213, 178, ${(1 - p) * 0.95})`;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.arc(0, 0, 14 + p * 20, 0, Math.PI * 2);
+      ctx.arc(0, 0, 14 + p * 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 243, 176, ${(1 - p) * 0.75})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10 + p * 12, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Rotate 45° or -45° depending on slash
-    const angle = this.slash === '/' ? -Math.PI / 4 : Math.PI / 4;
+    // Smoothly interpolated bumper surface angle
+    const angle = this.renderAngle;
     ctx.rotate(angle);
 
     // Bumper plank (polished stone for fixed, golden bamboo for adjustable)
@@ -96,6 +130,15 @@ export class BumperWall {
     ctx.beginPath();
     ctx.roundRect(-21, -5, 42, 10, 4);
     ctx.fill();
+    ctx.stroke();
+
+    // Specular edge glint along the angled reflective wall face
+    ctx.strokeStyle =
+      this.hitTimer > 0 ? 'rgba(255, 250, 220, 0.95)' : 'rgba(244, 239, 226, 0.32)';
+    ctx.lineWidth = this.hitTimer > 0 ? 2.2 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-17, -2.5);
+    ctx.lineTo(17, -2.5);
     ctx.stroke();
 
     // Center pivot pin & interactive rotation emblem on adjustable bamboo bumpers

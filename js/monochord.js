@@ -134,9 +134,9 @@ export class Monochord {
           const b = pulse.bounces[pulse.nextBounceIdx];
           if (pulse.progress < b.step) break;
           pulse.nextBounceIdx += 1;
-          b.bumper.triggerHit();
+          b.bumper.triggerHit(b.inDirX || 0, b.inDirY || 0);
           if (callbacks && callbacks.onBounce) {
-            callbacks.onBounce(b.bumper, b.col, b.row);
+            callbacks.onBounce(b.bumper, b.col, b.row, b);
           }
         }
 

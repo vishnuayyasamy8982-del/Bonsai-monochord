@@ -117,18 +117,97 @@ export function interpolatePathPoint(points, progress, speed, out = null) {
 }
 
 /**
- * Reflects a cardinal unit direction vector across a 45° angled bumper wall.
- * '/' reflects (0,-1)->(1,0), (0,1)->(-1,0), (1,0)->(0,-1), (-1,0)->(0,1)
- * '\' reflects (0,-1)->(-1,0), (0,1)->(1,0), (1,0)->(0,1), (-1,0)->(0,-1)
+ * Maps a bumper wall orientation token ('/', '\', '-', '|') to its surface angle in radians
+ * (in screen space: +x right, +y down).
  */
-export function reflectDirection(dx, dy, slashType) {
-  if (slashType === '/') {
-    return { dx: -dy || 0, dy: -dx || 0 };
+export function getBumperAngleRad(slashType) {
+  switch (slashType) {
+    case '/':
+      return -Math.PI / 4;
+    case '\\':
+      return Math.PI / 4;
+    case '-':
+      return 0;
+    case '|':
+      return Math.PI / 2;
+    default:
+      return 0;
   }
-  if (slashType === '\\') {
-    return { dx: dy || 0, dy: dx || 0 };
+}
+
+/**
+ * Computes the unit normal vector for a surface oriented at angleRad.
+ */
+export function getSurfaceNormal(angleRad) {
+  return {
+    nx: -Math.sin(angleRad),
+    ny: Math.cos(angleRad),
+  };
+}
+
+/**
+ * Exact continuous reflection across an angled surface: r = d - 2 * (d · n) * n.
+ * Snaps near-zero components (<1e-9) to 0 to eliminate floating-point noise and -0.
+ */
+export function reflectAcrossAngle(dx, dy, angleRad) {
+  const { nx, ny } = getSurfaceNormal(angleRad);
+  const dot = dx * nx + dy * ny;
+  let rx = dx - 2 * dot * nx;
+  let ry = dy - 2 * dot * ny;
+  if (Math.abs(rx) < 1e-9) rx = 0;
+  if (Math.abs(ry) < 1e-9) ry = 0;
+  // Snap near-integers (for exact 45°/90° cardinal rebounds) to clean integers
+  if (Math.abs(rx - Math.round(rx)) < 1e-9) rx = Math.round(rx) || 0;
+  if (Math.abs(ry - Math.round(ry)) < 1e-9) ry = Math.round(ry) || 0;
+  return { dx: rx, dy: ry };
+}
+
+/**
+ * Reflects a direction vector across a bumper wall ('/', '\', '-', '|') or numeric angle (rad).
+ */
+export function reflectDirection(dx, dy, slashOrAngle) {
+  const angleRad =
+    typeof slashOrAngle === 'number' ? slashOrAngle : getBumperAngleRad(slashOrAngle);
+  if (typeof slashOrAngle === 'string' && !['/', '\\', '-', '|'].includes(slashOrAngle)) {
+    return { dx, dy };
   }
-  return { dx, dy };
+  return reflectAcrossAngle(dx, dy, angleRad);
+}
+
+/**
+ * Continuous 2D ray/segment intersection check against an angled bumper wall segment.
+ * Prevents rays from passing through angled wall geometry.
+ */
+export function intersectSegmentWithBumper(x1, y1, x2, y2, cx, cy, angleRad, halfLength = 22) {
+  const tx = Math.cos(angleRad) * halfLength;
+  const ty = Math.sin(angleRad) * halfLength;
+  const bx1 = cx - tx;
+  const by1 = cy - ty;
+  const bx2 = cx + tx;
+  const by2 = cy + ty;
+
+  const rdx = x2 - x1;
+  const rdy = y2 - y1;
+  const bdx = bx2 - bx1;
+  const bdy = by2 - by1;
+
+  const denom = rdx * bdy - rdy * bdx;
+  if (Math.abs(denom) < 1e-9) return null;
+
+  const qpx = bx1 - x1;
+  const qpy = by1 - y1;
+  const t = (qpx * bdy - qpy * bdx) / denom;
+  const u = (qpx * rdy - qpy * rdx) / denom;
+
+  if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+    return {
+      t,
+      u,
+      x: x1 + t * rdx,
+      y: y1 + t * rdy,
+    };
+  }
+  return null;
 }
 
 function encodeDir(dx, dy) {
@@ -237,12 +316,23 @@ export function traceHarmonicPath({
       return { points, bounces, d2: steps, outcome: { type: 'BELL', bell: cell.bell } };
     }
 
-    // Priority 3: 45° angled bumper wall redirects the wave
+    // Priority 3: Angled bumper wall redirects the wave
     if (cell.bumper) {
-      const nextDir = reflectDirection(dx, dy, cell.bumper.slash);
-      dx = nextDir.dx;
-      dy = nextDir.dy;
-      bounces.push({ col, row, bumper: cell.bumper, step: steps });
+      const inDirX = dx;
+      const inDirY = dy;
+      const nextDir = reflectDirection(dx, dy, cell.bumper.angleRad ?? cell.bumper.slash);
+      dx = Math.sign(nextDir.dx);
+      dy = Math.sign(nextDir.dy);
+      bounces.push({
+        col,
+        row,
+        bumper: cell.bumper,
+        step: steps,
+        inDirX,
+        inDirY,
+        outDirX: dx,
+        outDirY: dy,
+      });
     }
   }
 

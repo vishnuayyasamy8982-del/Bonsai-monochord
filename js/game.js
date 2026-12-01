@@ -93,6 +93,7 @@ export class Game {
       onBounce: (_bumper, col, row) => {
         this.audio.playBounce();
         this._spawnGridParticles(col, row, '#e9c46a', 10);
+        this._spawnGridParticles(col, row, '#95d5b2', 6);
       },
     };
     this._hudSnapshot = {

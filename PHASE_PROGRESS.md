@@ -102,3 +102,12 @@
 - [x] Added `Bridge.constrainToPlatform` (enforcing host `Monochord` track limits and anchor peg clearance) and blocking rail-knot collision checks inside `Bridge.getValidBounds`.
 - [x] Added `isPointInsidePlayfield` early-out for pointer hit-testing and distinct collision responses for `OOB` terrace-wall dispersion vs. `LOOP` infinite rebounds.
 - [x] Verified all major collision scenarios in `tests/verify.mjs` (`testCollisionDetectionPhase07`) and live browser playthroughs.
+
+---
+
+## Phase 08: Angled Bumper Mechanics
+
+- [x] Implemented normal-vector reflection math (`getBumperAngleRad`, `getSurfaceNormal`, `reflectAcrossAngle`) supporting `'/'` (`-45°`), `'\\'` (`+45°`), `'-'` (`0°`), `'|'` (`90°`), and arbitrary oblique angles with near-zero snapping.
+- [x] Added continuous 2D segment intersection (`intersectSegmentWithBumper`) and recorded incoming/outgoing rebound vectors (`inDirX`/`Y`, `outDirX`/`Y`) in `traceHarmonicPath`.
+- [x] Upgraded `BumperWall` visual feedback: smooth `renderAngle` rotation on toggle, directional recoil (`recoilX`/`Y`) along incoming hit normal, specular reflective edge glint, dual-ring acoustic shockwave, and dual-color rebound sparks (`#e9c46a` + `#95d5b2`).
+- [x] Added `testAngledBumperMechanicsPhase08` in `tests/verify.mjs` verifying multiple angles, oblique norm preservation, segment intersection anti-pass-through, smooth rotation, and recoil decay.
