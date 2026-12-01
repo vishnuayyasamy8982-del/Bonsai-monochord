@@ -7,6 +7,7 @@
 import { LEVELS } from './levels.js';
 import { loadProgress } from './player.js';
 import { ACHIEVEMENTS } from './achievements.js';
+import { GAME_MODES, getDailyChallengeKey } from './modes.js';
 
 const PREFS_KEY = 'bonsai_monochord_prefs_v1';
 
@@ -27,6 +28,7 @@ export class UIController {
     this.screens = {
       menu: document.getElementById('screen-menu'),
       levels: document.getElementById('screen-levels'),
+      modes: document.getElementById('screen-modes'),
       achievements: document.getElementById('screen-achievements'),
       instructions: document.getElementById('screen-instructions'),
       settings: document.getElementById('screen-settings'),
@@ -80,6 +82,19 @@ export class UIController {
       clickSfx();
       this.renderLevelCards();
       this.showScreen('levels');
+    });
+    document.getElementById('btn-modes').addEventListener('click', () => {
+      clickSfx();
+      this.renderGameModes();
+      this.showScreen('modes');
+    });
+    document.getElementById('btn-modes-back').addEventListener('click', () => {
+      clickSfx();
+      this.showScreen('menu');
+    });
+    document.getElementById('btn-modes-return').addEventListener('click', () => {
+      clickSfx();
+      this.showScreen('menu');
     });
     document.getElementById('btn-achievements').addEventListener('click', () => {
       clickSfx();
@@ -189,6 +204,15 @@ export class UIController {
     });
     document.getElementById('btn-prune-mode').addEventListener('click', () => {
       this.callbacks.onTogglePruneMode();
+    });
+    document.getElementById('btn-pu-freeze').addEventListener('click', () => {
+      this.callbacks.onUsePowerUp?.('time_freeze');
+    });
+    document.getElementById('btn-pu-move').addEventListener('click', () => {
+      this.callbacks.onUsePowerUp?.('extra_move');
+    });
+    document.getElementById('btn-pu-hint').addEventListener('click', () => {
+      this.callbacks.onUsePowerUp?.('hint');
     });
 
     // Pause overlay
@@ -524,6 +548,71 @@ export class UIController {
     this._achPopupTimer = setTimeout(() => {
       popup.classList.add('hidden');
     }, 5500);
+  }
+
+  renderGameModes() {
+    const grid = document.getElementById('modes-grid');
+    if (!grid) return;
+    const progress = loadProgress();
+    const modes = progress.modes || {};
+    const todayKey = getDailyChallengeKey();
+    grid.innerHTML = '';
+
+    GAME_MODES.forEach((mode, idx) => {
+      let statusText = 'Ready';
+      if (mode.id === 'classic') {
+        const done = Object.values(progress.levels || {}).filter((l) => l?.completed).length;
+        statusText = `${done} / ${LEVELS.length} Terraces`;
+      } else if (mode.id === 'time_attack') {
+        statusText = modes.timeAttackBest > 0 ? `Best: ${modes.timeAttackBest}` : 'Unplayed';
+      } else if (mode.id === 'endless') {
+        statusText = modes.endlessBestStage > 0 ? `Best Stage ${modes.endlessBestStage} (${modes.endlessBestScore})` : 'Unplayed';
+      } else if (mode.id === 'challenge') {
+        const count = Object.keys(modes.challengeCompleted || {}).length;
+        statusText = `${count} Completed`;
+      } else if (mode.id === 'daily') {
+        statusText = modes.dailyCompletedDate === todayKey ? '✓ Today Completed' : `Today: ${todayKey}`;
+      }
+
+      const card = document.createElement('div');
+      card.className = 'level-card is-unlocked';
+      card.style.animationDelay = `${idx * 45}ms`;
+      card.innerHTML = `
+        <div class="level-card-head">
+          <span class="level-badge">${mode.difficulty}</span>
+          <span class="meta-chip">${statusText}</span>
+        </div>
+        <div class="level-card-body">
+          <h3>${mode.name}</h3>
+          <p>${mode.description}</p>
+        </div>
+        <div class="level-card-foot">
+          <button class="menu-btn primary" data-mode-id="${mode.id}">
+            <span>Play ${mode.name}</span>
+            <span class="btn-arrow">→</span>
+          </button>
+        </div>
+      `;
+      card.querySelector('button').addEventListener('click', () => {
+        if (this.callbacks.onUiClick) this.callbacks.onUiClick();
+        if (mode.id === 'classic') {
+          this.renderLevelCards();
+          this.showScreen('levels');
+        } else {
+          this.callbacks.onStartMode?.(mode.id);
+        }
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  updatePowerUpButtons(usedMap = {}) {
+    const f = document.getElementById('btn-pu-freeze');
+    const m = document.getElementById('btn-pu-move');
+    const h = document.getElementById('btn-pu-hint');
+    if (f) f.disabled = Boolean(usedMap.time_freeze);
+    if (m) m.disabled = Boolean(usedMap.extra_move);
+    if (h) h.disabled = Boolean(usedMap.hint);
   }
 
   updateHud({

@@ -108,6 +108,18 @@
             <span>Prune Knot</span>
             <kbd>E</kbd>
           </button>
+          <button id="btn-pu-freeze" class="action-btn powerup-btn" title="Pause countdown timer for 10s (1/level)">
+            <span class="btn-icon">❄️</span>
+            <span>Freeze</span>
+          </button>
+          <button id="btn-pu-move" class="action-btn powerup-btn" title="Grant +3 extra moves (1/level)">
+            <span class="btn-icon">➕</span>
+            <span>+3 Moves</span>
+          </button>
+          <button id="btn-pu-hint" class="action-btn powerup-btn" title="Show harmonic alignment hint (1/level)">
+            <span class="btn-icon">💡</span>
+            <span>Hint</span>
+          </button>
         </div>
         <div class="control-hint">
           <span>Move Bridge: <strong>Drag</strong> or <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></span>
@@ -153,6 +165,10 @@
               <button id="btn-levels" class="menu-btn">
                 <span>Level Selection</span>
                 <span class="btn-arrow">◈</span>
+              </button>
+              <button id="btn-modes" class="menu-btn">
+                <span>Game Modes</span>
+                <span class="btn-arrow">✦</span>
               </button>
               <button id="btn-achievements" class="menu-btn">
                 <span>Achievements</span>
@@ -210,6 +226,25 @@
           </div>
           <div class="modal-footer">
             <button id="btn-levels-return" class="menu-btn compact">← Back to Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OVERLAY: Game Modes Selection -->
+      <section id="screen-modes" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Game Modes">
+        <div class="panel modal-card wide-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">PLAYABLE MODES</span>
+              <h2>Select Game Mode</h2>
+            </div>
+            <button id="btn-modes-back" class="close-btn" aria-label="Back to Menu">✕</button>
+          </div>
+          <div id="modes-grid" class="level-grid">
+            <!-- Populated dynamically by ui.js -->
+          </div>
+          <div class="modal-footer">
+            <button id="btn-modes-return" class="menu-btn compact">← Back to Title</button>
           </div>
         </div>
       </section>

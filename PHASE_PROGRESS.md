@@ -192,8 +192,26 @@
 
 ---
 
+## Phase 19: Advanced Gameplay Features and New Game Modes
+
+- [x] Created `js/modes.js` with **Classic Mode**, **Time Attack**, **Endless Harmony**, **Challenge Mode**, **Daily Challenge** (`getDailyChallengeKey`, `getDailyLevelIndex`), and **Power-Ups** (`time_freeze`, `extra_move`, `hint`).
+- [x] Extended `js/player.js` (`loadProgress`, `saveModeProgress`) to persist mode high scores, Endless stage records, Challenge completions, and Daily Challenge completion date safely.
+- [x] Added Game Mode Selection (`#screen-modes`, `#btn-modes`) and HUD power-up buttons (`#btn-pu-freeze`, `#btn-pu-move`, `#btn-pu-hint`) in `index.html`, `js/ui.js`, and `js/game.js`.
+- [x] Verified all 5 modes, deterministic Daily Challenge, and Power-Ups via `node tests/verify.mjs` (`testModesAndDailyPhase19`).
+
+---
+
 ## Phase 18: Responsive UI and Mobile Support
 
 - [x] Added `touch-action: none` and `user-select: none` on `#canvas-wrap` and `#game-canvas`, plus `aspect-ratio: 1200 / 680` scaling (`css/style.css`, `index.html`).
 - [x] Added tablet (`<= 900px`) and mobile (`<= 640px`) responsive rules for `#hud-top`, `#hud-bottom`, `.action-btn` (`min-height: 44px` touch targets), `.menu-secondary-grid`, and `.tutorial-banner`.
 - [x] Verified all existing gameplay, 5 levels, achievements, audio, and save systems via `node tests/verify.mjs`.
+
+---
+
+## Phase 19: Advanced Gameplay Features and New Game Modes
+
+- [x] Created `js/modes.js` with **Classic Mode**, **Time Attack**, **Endless Harmony**, **Challenge Mode**, **Daily Challenge** (`getDailyChallengeKey`, `getDailyLevelIndex`), and **Power-Ups** (`time_freeze`, `extra_move`, `hint`).
+- [x] Extended `js/player.js` (`loadProgress`, `saveModeProgress`) to persist mode high scores, Endless stage records, Challenge completions, and Daily Challenge completion date safely.
+- [x] Added Game Mode Selection (`#screen-modes`, `#btn-modes`) and HUD power-up buttons (`#btn-pu-freeze`, `#btn-pu-move`, `#btn-pu-hint`) in `index.html`, `js/ui.js`, and `js/game.js`.
+- [x] Verified all 5 modes, deterministic Daily Challenge, and Power-Ups via `node tests/verify.mjs` (`testModesAndDailyPhase19`).

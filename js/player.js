@@ -83,17 +83,60 @@ export function loadProgress() {
     const raw = localStorage.getItem(PROGRESS_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object') {
-      return { levels: {}, achievements: {} };
+      return {
+        levels: {},
+        achievements: {},
+        modes: {
+          timeAttackBest: 0,
+          endlessBestScore: 0,
+          endlessBestStage: 0,
+          challengeCompleted: {},
+          dailyCompletedDate: null,
+        },
+      };
     }
+    const rawModes = parsed.modes && typeof parsed.modes === 'object' ? parsed.modes : {};
     return {
       levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
       achievements:
         parsed.achievements && typeof parsed.achievements === 'object'
           ? parsed.achievements
           : {},
+      modes: {
+        timeAttackBest: Number(rawModes.timeAttackBest) || 0,
+        endlessBestScore: Number(rawModes.endlessBestScore) || 0,
+        endlessBestStage: Number(rawModes.endlessBestStage) || 0,
+        challengeCompleted:
+          rawModes.challengeCompleted && typeof rawModes.challengeCompleted === 'object'
+            ? rawModes.challengeCompleted
+            : {},
+        dailyCompletedDate: rawModes.dailyCompletedDate || null,
+      },
     };
   } catch {
-    return { levels: {}, achievements: {} };
+    return {
+      levels: {},
+      achievements: {},
+      modes: {
+        timeAttackBest: 0,
+        endlessBestScore: 0,
+        endlessBestStage: 0,
+        challengeCompleted: {},
+        dailyCompletedDate: null,
+      },
+    };
+  }
+}
+
+export function saveModeProgress(updater) {
+  const data = loadProgress();
+  if (typeof updater === 'function') {
+    data.modes = updater(data.modes) || data.modes;
+  }
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage issues
   }
 }
 

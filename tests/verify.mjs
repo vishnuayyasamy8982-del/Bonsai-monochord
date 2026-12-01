@@ -21,6 +21,7 @@ import {
 } from '../js/physics.js';
 import { LEVELS, validateLevelDesign } from '../js/levels.js';
 import { ACHIEVEMENTS, evaluateAchievements } from '../js/achievements.js';
+import { GAME_MODES, POWER_UPS, getDailyChallengeKey, getDailyLevelIndex } from '../js/modes.js';
 import { BumperWall, BranchKnot, TargetBell } from '../js/obstacles.js';
 import { PlayerState } from '../js/player.js';
 import { Monochord } from '../js/monochord.js';
@@ -761,5 +762,19 @@ function testAchievementsPhase15() {
 }
 
 testLevels3To5SolvabilityPhase13();
+function testModesAndDailyPhase19() {
+    assert.equal(GAME_MODES.length, 5, 'Expected 5 game modes');
+    assert(POWER_UPS.time_freeze && POWER_UPS.extra_move && POWER_UPS.hint, 'Expected 3 power-ups');
+    const d = new Date('2026-12-01T12:00:00Z');
+    const k1 = getDailyChallengeKey(d);
+    const k2 = getDailyChallengeKey(d);
+    assert.equal(k1, k2, 'Daily challenge key must be deterministic');
+    const idx1 = getDailyLevelIndex(d, LEVELS.length);
+    const idx2 = getDailyLevelIndex(d, LEVELS.length);
+    assert.equal(idx1, idx2, 'Daily level index must be deterministic');
+    assert(idx1 >= 0 && idx1 < LEVELS.length, 'Daily level index out of bounds');
+}
+
 testAchievementsPhase15();
+testModesAndDailyPhase19();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');

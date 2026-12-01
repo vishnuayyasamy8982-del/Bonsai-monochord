@@ -19,8 +19,9 @@ import { Monochord } from './monochord.js';
 import { Bridge } from './bridge.js';
 import { BumperWall, BranchKnot, TargetBell } from './obstacles.js';
 import { LEVELS, getLevelConfig } from './levels.js';
-import { PlayerState, saveLevelCompletion, loadProgress, saveAchievements } from './player.js';
+import { PlayerState, saveLevelCompletion, loadProgress, saveAchievements, saveModeProgress } from './player.js';
 import { evaluateAchievements } from './achievements.js';
+import { getDailyChallengeKey, getDailyLevelIndex } from './modes.js';
 import { AudioEngine } from './audio.js';
 import { UIController } from './ui.js';
 import { TerraceRenderer } from './renderer.js';
@@ -119,6 +120,8 @@ export class Game {
 
     this.ui = new UIController({
       onStartLevel: (id) => this.startLevel(id),
+      onStartMode: (modeId) => this.startMode(modeId),
+      onUsePowerUp: (type) => this.usePowerUp(type),
       onRestart: () => this.restartLevel(),
       onNextLevel: () => this.startLevel(this.currentLevelId + 1),
       onQuitToMenu: () => this.quitToMenu(),
@@ -206,9 +209,53 @@ export class Game {
     this._buildEntities(this.levelConfig);
   }
 
-  startLevel(levelId) {
+  startMode(modeId) {
+    this.endlessStage = 1;
+    if (modeId === 'time_attack') {
+      this.startLevel(1, { mode: 'time_attack', timeLimit: 45 });
+    } else if (modeId === 'endless') {
+      this.startLevel(1, { mode: 'endless', endlessStage: 1 });
+    } else if (modeId === 'challenge') {
+      this.startLevel(4, { mode: 'challenge', moves: 14, timeLimit: 60 });
+    } else if (modeId === 'daily') {
+      const idx = getDailyLevelIndex(new Date(), LEVELS.length);
+      this.startLevel(LEVELS[idx].id, { mode: 'daily' });
+    } else {
+      this.startLevel(1);
+    }
+  }
+
+  usePowerUp(type) {
+    if (this.state !== GAME_STATES.PLAYING) return;
+    if (this.powerUpsUsed?.[type]) return;
+    this.powerUpsUsed = { ...(this.powerUpsUsed || {}), [type]: true };
+    this.ui.updatePowerUpButtons(this.powerUpsUsed);
+    if (type === 'time_freeze') {
+      this.timeFreezeRemaining = 10;
+      this.ui.showToast('Time Frozen for 10s!', 'success', 2000);
+    } else if (type === 'extra_move') {
+      this.player.movesLeft += 3;
+      this._syncHud();
+      this.ui.showToast('+3 Extra Moves granted!', 'success', 2000);
+    } else if (type === 'hint') {
+      const ratios = this.levelConfig.bells.map((b) => `${b.targetA}:${b.targetB}`).join(' & ');
+      this.ui.showToast(`Hint: Align bridge & bumpers for ratio ${ratios}.`, 'info', 3500);
+    }
+  }
+
+  startLevel(levelId, modeOptions = null) {
     this.currentLevelId = levelId;
-    this.levelConfig = getLevelConfig(levelId);
+    this.activeMode = modeOptions?.mode || 'classic';
+    this.powerUpsUsed = {};
+    this.timeFreezeRemaining = 0;
+    const baseCfg = getLevelConfig(levelId);
+    this.levelConfig = modeOptions
+      ? {
+          ...baseCfg,
+          timeLimit: modeOptions.timeLimit ?? baseCfg.timeLimit,
+          moves: modeOptions.moves ?? baseCfg.moves,
+        }
+      : baseCfg;
     this.player.resetForLevel(this.levelConfig);
     this.timeRemaining = this.levelConfig.timeLimit;
     this.renderer.resetParticles();
@@ -220,6 +267,7 @@ export class Game {
     this._transitionState(GAME_STATES.PLAYING);
     this.ui.showScreen('none');
     this.ui.setHudVisible(true);
+    this.ui.updatePowerUpButtons(this.powerUpsUsed);
     this.audio.setMusicTrack(`level${levelId}`);
     this.audio.startBgm(`level${levelId}`);
     this._syncHud();
@@ -659,6 +707,24 @@ export class Game {
         : 1;
 
     saveLevelCompletion(this.levelConfig.id, total, stars);
+    if (this.activeMode === 'time_attack') {
+      saveModeProgress((m) => ({ ...m, timeAttackBest: Math.max(m.timeAttackBest || 0, total) }));
+    } else if (this.activeMode === 'endless') {
+      const stage = this.endlessStage || 1;
+      saveModeProgress((m) => ({
+        ...m,
+        endlessBestScore: Math.max(m.endlessBestScore || 0, total),
+        endlessBestStage: Math.max(m.endlessBestStage || 0, stage),
+      }));
+    } else if (this.activeMode === 'challenge') {
+      saveModeProgress((m) => ({
+        ...m,
+        challengeCompleted: { ...(m.challengeCompleted || {}), [this.levelConfig.id]: true },
+      }));
+    } else if (this.activeMode === 'daily') {
+      const todayKey = getDailyChallengeKey();
+      saveModeProgress((m) => ({ ...m, dailyCompletedDate: todayKey }));
+    }
     const timeTaken = Math.max(0, this.levelConfig.timeLimit - wholeSecondsLeft);
     const { newlyUnlocked, allUnlocked } = evaluateAchievements({
       levelId: this.levelConfig.id,
