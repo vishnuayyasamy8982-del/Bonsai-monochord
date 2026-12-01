@@ -1,10 +1,7 @@
 :root {
-  --bg-deep: #0f1913;
-  --bg-moss: #1a2a20;
   --bg-panel: rgba(20, 32, 24, 0.92);
   --bg-card: rgba(29, 45, 34, 0.88);
   --border-bamboo: rgba(217, 197, 154, 0.28);
-  --border-gold: rgba(233, 196, 106, 0.65);
 
   --text-washi: #f4efe2;
   --text-mist: #b7c7b8;
@@ -12,7 +9,6 @@
 
   --accent-jade: #63b97c;
   --accent-gold: #e9c46a;
-  --accent-cedar: #c68b59;
   --accent-sakura: #f2a6b3;
   --accent-danger: #e06c65;
 

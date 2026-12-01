@@ -29,6 +29,11 @@ export function worldToGrid(x, y) {
   };
 }
 
+export function isPointNearGridCell(wx, wy, col, row, radius) {
+  const pos = gridToWorld(col, row);
+  return Math.hypot(wx - pos.x, wy - pos.y) <= radius;
+}
+
 export function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
 }

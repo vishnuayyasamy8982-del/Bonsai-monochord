@@ -9,6 +9,12 @@ import { loadProgress } from './player.js';
 
 const PREFS_KEY = 'bonsai_monochord_prefs_v1';
 
+const AUDIO_SLIDERS = [
+  { key: 'master', inputId: 'setting-master', labelId: 'val-master' },
+  { key: 'bgm', inputId: 'setting-bgm', labelId: 'val-bgm' },
+  { key: 'sfx', inputId: 'setting-sfx', labelId: 'val-sfx' },
+];
+
 export class UIController {
   constructor(callbacks) {
     this.callbacks = callbacks;
@@ -97,20 +103,12 @@ export class UIController {
       this.callbacks.onAudioChange({ muted: e.target.checked });
       this.updateMuteButton(e.target.checked);
     });
-    document.getElementById('setting-master').addEventListener('input', (e) => {
-      const val = Number(e.target.value) / 100;
-      document.getElementById('val-master').textContent = `${e.target.value}%`;
-      this.callbacks.onAudioChange({ master: val });
-    });
-    document.getElementById('setting-bgm').addEventListener('input', (e) => {
-      const val = Number(e.target.value) / 100;
-      document.getElementById('val-bgm').textContent = `${e.target.value}%`;
-      this.callbacks.onAudioChange({ bgm: val });
-    });
-    document.getElementById('setting-sfx').addEventListener('input', (e) => {
-      const val = Number(e.target.value) / 100;
-      document.getElementById('val-sfx').textContent = `${e.target.value}%`;
-      this.callbacks.onAudioChange({ sfx: val });
+    AUDIO_SLIDERS.forEach(({ key, inputId, labelId }) => {
+      document.getElementById(inputId).addEventListener('input', (e) => {
+        const val = Number(e.target.value) / 100;
+        document.getElementById(labelId).textContent = `${e.target.value}%`;
+        this.callbacks.onAudioChange({ [key]: val });
+      });
     });
     document.getElementById('setting-guide-line').addEventListener('change', (e) => {
       this.prefs.showSightline = e.target.checked;
@@ -191,12 +189,11 @@ export class UIController {
   _syncSettingsUI() {
     const audio = this.callbacks.getAudioSettings();
     document.getElementById('setting-mute').checked = audio.muted;
-    document.getElementById('setting-master').value = Math.round(audio.master * 100);
-    document.getElementById('val-master').textContent = `${Math.round(audio.master * 100)}%`;
-    document.getElementById('setting-bgm').value = Math.round(audio.bgm * 100);
-    document.getElementById('val-bgm').textContent = `${Math.round(audio.bgm * 100)}%`;
-    document.getElementById('setting-sfx').value = Math.round(audio.sfx * 100);
-    document.getElementById('val-sfx').textContent = `${Math.round(audio.sfx * 100)}%`;
+    AUDIO_SLIDERS.forEach(({ key, inputId, labelId }) => {
+      const pct = Math.round(audio[key] * 100);
+      document.getElementById(inputId).value = pct;
+      document.getElementById(labelId).textContent = `${pct}%`;
+    });
     document.getElementById('setting-guide-line').checked = this.prefs.showSightline;
     document.getElementById('setting-reduced-motion').checked = this.prefs.reducedMotion;
     this.updateMuteButton(audio.muted);

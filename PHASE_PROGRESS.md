@@ -34,3 +34,13 @@
 - **Verification**:
   - `node tests/verify.mjs`: All physics, ratio, Level 1, Level 2, overgrowth/pruning, and `PlayerState` resource tests passing after final edits.
   - Live browser audit (`http://127.0.0.1:4175`): Verified Main Menu, `Escape` modal close, Level 1 knot collision -> String Integrity `3→2→1→0` -> Game Over -> Instant Restart (`R`), Prune Shears (`E`), mouse drag bridge movement, Level 1 completion, Level 2 Pause/Resume timer freeze, West & East lane harmonization with `Tab` & `F`, Level 2 completion, and `0` console errors. *(Time Bonus `Math.floor` consistency fix applied after the browser run, followed by `verify.mjs`.)*
+
+---
+
+## Phase 01: Project Architecture and Code Audit
+
+- [x] Inspected complete codebase (`index.html`, `css/style.css`, all `js/*.js` modules, `tests/verify.mjs`).
+- [x] Eliminated duplicate code across `audio.js` (`_playTone`/`_playSequence`), `ui.js` (`AUDIO_SLIDERS`), `obstacles.js` (`isPointNearGridCell`), `game.js` (`computeSightline` + `_spawnGridParticles`), and unused HTML/CSS tokens.
+- [x] Extracted `TerraceRenderer` into `js/renderer.js` with HiDPI `devicePixelRatio` backing-store scaling (`syncResolution`) while preserving all visuals and `1200×680` logical coordinates.
+- [x] Upgraded `Bridge.update(dt)` to frame-rate-independent exponential smoothing (`1 - Math.exp(-18 * dt)`).
+- [x] Created `ARCHITECTURE.md` documenting module responsibilities, data flow, state machine, audit cleanups, and level extensibility.

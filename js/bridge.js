@@ -61,7 +61,9 @@ export class Bridge {
 
   update(dt) {
     const target = this.dragging ? this.previewCol : this.col;
-    this.renderCol = lerp(this.renderCol, target, Math.min(1, dt * 18));
+    // Frame-rate independent exponential smoothing
+    const alpha = 1 - Math.exp(-18 * dt);
+    this.renderCol = lerp(this.renderCol, target, alpha);
   }
 
   draw(ctx, isActive, d1) {

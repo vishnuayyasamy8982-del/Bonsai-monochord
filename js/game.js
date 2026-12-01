@@ -8,7 +8,6 @@
 import {
   CANVAS_W,
   CANVAS_H,
-  GRID,
   clamp,
   gridToWorld,
   simplifyRatio,
@@ -21,6 +20,7 @@ import { LEVELS, getLevelConfig } from './levels.js';
 import { PlayerState, saveLevelCompletion } from './player.js';
 import { AudioEngine } from './audio.js';
 import { UIController } from './ui.js';
+import { TerraceRenderer } from './renderer.js';
 
 export const GAME_STATES = {
   MENU: 'MENU',
@@ -33,7 +33,7 @@ export const GAME_STATES = {
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.renderer = new TerraceRenderer(canvas);
     this.state = GAME_STATES.MENU;
 
     this.audio = new AudioEngine();
@@ -49,8 +49,6 @@ export class Game {
     this.knots = [];
     this.bells = [];
 
-    this.particles = [];
-    this.petals = this._createPetals(22);
     this.dragBridge = null;
     this.elapsed = 0;
     this.lastFrameTime = 0;
@@ -97,7 +95,7 @@ export class Game {
     this.levelConfig = getLevelConfig(levelId);
     this.player.resetForLevel(this.levelConfig);
     this.timeRemaining = this.levelConfig.timeLimit;
-    this.particles = [];
+    this.renderer.resetParticles();
     this.dragBridge = null;
 
     this._buildEntities(this.levelConfig);
@@ -166,20 +164,28 @@ export class Game {
     return this.monochords.find((m) => m.id === bridge.monochordId) || this.monochords[0];
   }
 
-  computeSightline(bridge) {
+  computeSightline(bridge, { ignoreSprouts = false } = {}) {
     const mono = this.getMonochordForBridge(bridge);
     const d1 = mono.getLengthToBridge(bridge.col);
+    const activeKnots = ignoreSprouts
+      ? this.knots.filter((k) => k.kind !== 'sprout')
+      : this.knots;
     const trace = traceHarmonicPath({
       startCol: bridge.col,
       startRow: bridge.row,
       dirX: mono.launchDir.dx,
       dirY: mono.launchDir.dy,
       bumpers: this.bumpers,
-      knots: this.knots,
+      knots: activeKnots,
       bells: this.bells,
     });
     const ratio = simplifyRatio(d1, trace.d2);
     return { mono, d1, trace, ratio };
+  }
+
+  _spawnGridParticles(col, row, color, count) {
+    const pos = gridToWorld(col, row);
+    this.renderer.spawnParticles(pos.x, pos.y, color, count);
   }
 
   switchActiveBridge(explicitIndex = null) {
@@ -219,8 +225,7 @@ export class Game {
     const mono = this.getMonochordForBridge(bridge);
     this.audio.playBridgeMove(mono.getLengthToBridge(bridge.col));
 
-    const pos = gridToWorld(bridge.col, bridge.row);
-    this._spawnParticles(pos.x, pos.y, '#d4a373', 6);
+    this._spawnGridParticles(bridge.col, bridge.row, '#d4a373', 6);
 
     // Advance move-driven overgrowing branch knots
     for (let i = 0; i < cost; i++) {
@@ -235,8 +240,7 @@ export class Game {
     this.knots.forEach((knot) => {
       if (knot.onPlayerMove()) {
         anyOvergrew = true;
-        const p = gridToWorld(knot.col, knot.row);
-        this._spawnParticles(p.x, p.y, '#a7c957', 10);
+        this._spawnGridParticles(knot.col, knot.row, '#a7c957', 10);
       }
     });
     if (anyOvergrew) {
@@ -258,8 +262,7 @@ export class Game {
     if (bumper.toggle()) {
       this.player.spendMoves(1);
       this.audio.playBounce();
-      const pos = gridToWorld(bumper.col, bumper.row);
-      this._spawnParticles(pos.x, pos.y, '#e9c46a', 8);
+      this._spawnGridParticles(bumper.col, bumper.row, '#e9c46a', 8);
       this._advanceCanopyGrowth();
       this._syncHud();
     }
@@ -302,8 +305,7 @@ export class Game {
     knot.prune();
     this.player.pruneMode = false;
     this.audio.playPrune();
-    const pos = gridToWorld(knot.col, knot.row);
-    this._spawnParticles(pos.x, pos.y, '#95d5b2', 14);
+    this._spawnGridParticles(knot.col, knot.row, '#95d5b2', 14);
     this.ui.showToast('Sprout trimmed! Path cleared (+50).', 'success');
     this._syncHud();
   }
@@ -333,9 +335,8 @@ export class Game {
           bell.markHarmonized();
           this.player.addScore(500);
           this.audio.playBellHarmonize();
-          const pos = gridToWorld(bell.col, bell.row);
-          this._spawnParticles(pos.x, pos.y, '#95d5b2', 26);
-          this._spawnParticles(pos.x, pos.y, '#e9c46a', 18);
+          this._spawnGridParticles(bell.col, bell.row, '#95d5b2', 26);
+          this._spawnGridParticles(bell.col, bell.row, '#e9c46a', 18);
           this.ui.showToast(`${bell.label} harmonized at ${ratio.text}! (+500)`, 'success');
         } else {
           this.audio.playBellHarmonize();
@@ -360,8 +361,7 @@ export class Game {
       const knot = outcome.knot;
       knot.triggerHit();
       this.audio.playKnotHit();
-      const pos = gridToWorld(knot.col, knot.row);
-      this._spawnParticles(pos.x, pos.y, '#e06c65', 18);
+      this._spawnGridParticles(knot.col, knot.row, '#e06c65', 18);
 
       const remaining = this.player.damageIntegrity();
       this.ui.showToast(
@@ -395,20 +395,7 @@ export class Game {
 
     const allReachable = unharmonized.every((bell) =>
       this.bridges.some((bridge) => {
-        const mono = this.getMonochordForBridge(bridge);
-        const d1 = mono.getLengthToBridge(bridge.col);
-        // Trace ignoring prunable sprouts temporarily to see if pruning makes it solvable
-        const nonSproutKnots = this.knots.filter((k) => k.kind !== 'sprout');
-        const trace = traceHarmonicPath({
-          startCol: bridge.col,
-          startRow: bridge.row,
-          dirX: mono.launchDir.dx,
-          dirY: mono.launchDir.dy,
-          bumpers: this.bumpers,
-          knots: nonSproutKnots,
-          bells: this.bells,
-        });
-        const ratio = simplifyRatio(d1, trace.d2);
+        const { trace, ratio } = this.computeSightline(bridge, { ignoreSprouts: true });
         const matches =
           trace.outcome.type === 'BELL' &&
           trace.outcome.bell.id === bell.id &&
@@ -416,7 +403,6 @@ export class Game {
           ratio.b === bell.targetB;
         if (!matches) return false;
 
-        // Count blocking sprouts along the winning path
         for (const pt of trace.points) {
           const sprout = this.knots.find(
             (k) => k.col === pt.col && k.row === pt.row && k.kind === 'sprout' && k.isBlocking()
@@ -478,29 +464,7 @@ export class Game {
 
   update(dt) {
     this.elapsed += dt;
-
-    // Gentle floating blossom petals
-    const motionScale = this.ui.prefs.reducedMotion ? 0.25 : 1;
-    for (const p of this.petals) {
-      p.x += p.vx * dt * motionScale;
-      p.y += p.vy * dt * motionScale;
-      p.rot += p.vRot * dt * motionScale;
-      if (p.y > CANVAS_H + 20) {
-        p.y = -15;
-        p.x = Math.random() * CANVAS_W;
-      }
-      if (p.x > CANVAS_W + 20) p.x = -15;
-    }
-
-    // Update particles
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const pt = this.particles[i];
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.vy += 120 * dt;
-      pt.life -= dt;
-      if (pt.life <= 0) this.particles.splice(i, 1);
-    }
+    this.renderer.updateAmbience(dt, this.ui.prefs.reducedMotion);
 
     // Update entities
     this.bridges.forEach((b) => b.update(dt));
@@ -511,8 +475,7 @@ export class Game {
       m.update(dt, {
         onBounce: (_bumper, col, row) => {
           this.audio.playBounce();
-          const pos = gridToWorld(col, row);
-          this._spawnParticles(pos.x, pos.y, '#e9c46a', 10);
+          this._spawnGridParticles(col, row, '#e9c46a', 10);
         },
       })
     );
@@ -604,11 +567,10 @@ export class Game {
   /* ================= CANVAS RENDERING ================= */
 
   render() {
-    const ctx = this.ctx;
-    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    const ctx = this.renderer.beginFrame();
 
-    this._drawTerraceEnvironment(ctx);
-    this._drawGridGuides(ctx);
+    this.renderer.drawTerraceEnvironment(ctx, this.levelConfig);
+    this.renderer.drawGridGuides(ctx);
 
     // Draw monochord rails & vibrating strings
     const activeBridge = this.getActiveBridge();
@@ -633,215 +595,7 @@ export class Game {
       bridge.draw(ctx, bridge === activeBridge, mono.getLengthToBridge(bridge.col));
     });
 
-    // Draw particles & petals
-    this._drawParticles(ctx);
-    this._drawPetals(ctx);
-  }
-
-  _drawTerraceEnvironment(ctx) {
-    const theme = this.levelConfig.theme;
-
-    // 1. Sky gradient
-    const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-    sky.addColorStop(0, theme.skyTop);
-    sky.addColorStop(1, theme.skyBottom);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // 2. Distant misty mountain ridge
-    ctx.fillStyle = 'rgba(13, 24, 18, 0.55)';
-    ctx.beginPath();
-    ctx.moveTo(0, 320);
-    ctx.quadraticCurveTo(220, 170, 460, 260);
-    ctx.quadraticCurveTo(740, 140, 990, 240);
-    ctx.quadraticCurveTo(1110, 280, CANVAS_W, 220);
-    ctx.lineTo(CANVAS_W, CANVAS_H);
-    ctx.lineTo(0, CANVAS_H);
-    ctx.closePath();
-    ctx.fill();
-
-    // Soft moon / sun disc
-    ctx.fillStyle = 'rgba(244, 239, 226, 0.1)';
-    ctx.beginPath();
-    ctx.arc(980, 118, 54, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 3. Background Bonsai Silhouette Trees framing the terrace
-    this._drawBonsaiTreeDecor(ctx, 74, 595, 1);
-    if (theme.bonsaiStyle === 'twin-canopy') {
-      this._drawBonsaiTreeDecor(ctx, 1126, 595, -1);
-    }
-
-    // 4. Main Miniature Bonsai Terrace Deck (mossy stone slab)
-    const padX = GRID.x - 24;
-    const padY = GRID.y - 24;
-    const padW = GRID.cols * GRID.cell + 48;
-    const padH = GRID.rows * GRID.cell + 48;
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.beginPath();
-    ctx.roundRect(padX + 6, padY + 10, padW, padH, 18);
-    ctx.fill();
-
-    const deckGrad = ctx.createLinearGradient(padX, padY, padX, padY + padH);
-    deckGrad.addColorStop(0, 'rgba(38, 56, 44, 0.92)');
-    deckGrad.addColorStop(1, 'rgba(24, 37, 29, 0.96)');
-    ctx.fillStyle = deckGrad;
-    ctx.strokeStyle = 'rgba(217, 197, 154, 0.25)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(padX, padY, padW, padH, 18);
-    ctx.fill();
-    ctx.stroke();
-
-    // Moss patches on terrace corners
-    ctx.fillStyle = 'rgba(72, 118, 76, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(padX + 60, padY + 34, 48, 16, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(padX + padW - 65, padY + 38, 52, 16, 0.18, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Split-lane wooden border accent for Level 2
-    if (this.levelConfig.id === 2) {
-      const mid = gridToWorld(9, 5);
-      ctx.fillStyle = 'rgba(92, 61, 40, 0.35)';
-      ctx.beginPath();
-      ctx.roundRect(mid.x - 16, GRID.y + 8, 32, GRID.rows * GRID.cell - 16, 10);
-      ctx.fill();
-    }
-  }
-
-  _drawBonsaiTreeDecor(ctx, baseX, baseY, dir) {
-    ctx.save();
-    ctx.translate(baseX, baseY);
-    ctx.scale(dir, 1);
-
-    // Ceramic bonsai pot
-    ctx.fillStyle = '#3b2c23';
-    ctx.beginPath();
-    ctx.roundRect(-42, 0, 84, 24, 6);
-    ctx.fill();
-
-    // Curved trunk
-    ctx.strokeStyle = '#5c402c';
-    ctx.lineWidth = 14;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 2);
-    ctx.quadraticCurveTo(-18, -80, 14, -165);
-    ctx.quadraticCurveTo(32, -220, -10, -280);
-    ctx.stroke();
-
-    // Secondary branch
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(-4, -120);
-    ctx.quadraticCurveTo(-45, -145, -62, -168);
-    ctx.stroke();
-
-    // Foliage pads
-    const pads = [
-      { x: -58, y: -175, rx: 36, ry: 18, c: '#355e3b' },
-      { x: 24, y: -195, rx: 42, ry: 20, c: '#3f6e46' },
-      { x: -12, y: -285, rx: 48, ry: 22, c: '#4c8054' },
-    ];
-    pads.forEach((p) => {
-      ctx.fillStyle = p.c;
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    ctx.restore();
-  }
-
-  _drawGridGuides(ctx) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(217, 197, 154, 0.055)';
-    ctx.lineWidth = 1;
-
-    for (let c = 0; c <= GRID.cols; c++) {
-      const x = GRID.x + c * GRID.cell;
-      ctx.beginPath();
-      ctx.moveTo(x, GRID.y);
-      ctx.lineTo(x, GRID.y + GRID.rows * GRID.cell);
-      ctx.stroke();
-    }
-    for (let r = 0; r <= GRID.rows; r++) {
-      const y = GRID.y + r * GRID.cell;
-      ctx.beginPath();
-      ctx.moveTo(GRID.x, y);
-      ctx.lineTo(GRID.x + GRID.cols * GRID.cell, y);
-      ctx.stroke();
-    }
-
-    // Column index markers at top for clarity
-    ctx.fillStyle = 'rgba(217, 197, 154, 0.25)';
-    ctx.font = '10px Consolas, monospace';
-    ctx.textAlign = 'center';
-    for (let c = 0; c < GRID.cols; c++) {
-      const x = GRID.x + c * GRID.cell + GRID.cell * 0.5;
-      ctx.fillText(String(c), x, GRID.y - 8);
-    }
-    ctx.restore();
-  }
-
-  _createPetals(count) {
-    return Array.from({ length: count }, () => ({
-      x: Math.random() * CANVAS_W,
-      y: Math.random() * CANVAS_H,
-      vx: 14 + Math.random() * 18,
-      vy: 16 + Math.random() * 20,
-      rot: Math.random() * Math.PI * 2,
-      vRot: (Math.random() - 0.5) * 2.2,
-      size: 3 + Math.random() * 3.5,
-    }));
-  }
-
-  _drawPetals(ctx) {
-    const color = this.levelConfig.theme.petalColor || '#f2a6b3';
-    ctx.save();
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.48;
-    for (const p of this.petals) {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  _spawnParticles(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 130;
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 35,
-        color,
-        life: 0.45 + Math.random() * 0.35,
-        maxLife: 0.8,
-        size: 2.5 + Math.random() * 3,
-      });
-    }
-  }
-
-  _drawParticles(ctx) {
-    ctx.save();
-    for (const pt of this.particles) {
-      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+    this.renderer.drawParticlesAndPetals(ctx, this.levelConfig);
   }
 
   /* ================= INPUT HANDLING ================= */
@@ -899,11 +653,8 @@ export class Game {
         return;
       }
 
-      // 4. Clicking a Target Bell or Monochord string triggers Pluck!
-      const hitBell = this.bells.find((bell) => {
-        const p = gridToWorld(bell.col, bell.row);
-        return Math.hypot(x - p.x, y - p.y) <= 26;
-      });
+      // 4. Clicking a Target Bell triggers Pluck!
+      const hitBell = this.bells.find((bell) => bell.containsWorldPoint(x, y));
       if (hitBell) {
         this.pluckActiveString();
       }

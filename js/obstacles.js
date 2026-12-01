@@ -4,7 +4,7 @@
  * and Target Resonance Bells.
  */
 
-import { gridToWorld } from './physics.js';
+import { gridToWorld, isPointNearGridCell } from './physics.js';
 
 export class BumperWall {
   constructor(config) {
@@ -29,8 +29,7 @@ export class BumperWall {
   }
 
   containsWorldPoint(wx, wy) {
-    const pos = gridToWorld(this.col, this.row);
-    return Math.hypot(wx - pos.x, wy - pos.y) <= 24;
+    return isPointNearGridCell(wx, wy, this.col, this.row, 24);
   }
 
   update(dt) {
@@ -161,8 +160,7 @@ export class BranchKnot {
   }
 
   containsWorldPoint(wx, wy) {
-    const pos = gridToWorld(this.col, this.row);
-    return Math.hypot(wx - pos.x, wy - pos.y) <= 22;
+    return isPointNearGridCell(wx, wy, this.col, this.row, 22);
   }
 
   update(dt) {
@@ -302,6 +300,10 @@ export class TargetBell {
 
   triggerMismatchFlash() {
     this.flashTimer = 0.6;
+  }
+
+  containsWorldPoint(wx, wy) {
+    return isPointNearGridCell(wx, wy, this.col, this.row, 26);
   }
 
   update(dt) {
