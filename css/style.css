@@ -1501,3 +1501,51 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* === Phase 18: Responsive UI, Touch & Mobile Support === */
+#canvas-wrap,
+#game-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#game-canvas {
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 680;
+}
+
+@media (max-width: 900px) {
+  .hud-top {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .hud-group {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hud-bottom {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .action-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .menu-secondary-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .action-btn kbd {
+    display: none;
+  }
+  .tutorial-banner {
+    font-size: 0.78rem;
+    padding: 6px 10px;
+  }
+}

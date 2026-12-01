@@ -189,3 +189,11 @@
 - [x] Verified and enhanced pooled particle effects (`TerraceRenderer.particlePool`), ambient petal/lighting motion (`updateAmbience`), string vibration & harmonic glow, and smooth bridge interpolation (`js/renderer.js`, `js/bridge.js`).
 - [x] Added overlay/level transition animations, star-rating reveal animation (`#complete-stars` `starPopIn`), and `@media (prefers-reduced-motion: reduce)` accessibility support (`css/style.css`, `index.html`).
 - [x] Verified all existing gameplay, 5 levels, achievements, audio, and save systems via `node tests/verify.mjs`.
+
+---
+
+## Phase 18: Responsive UI and Mobile Support
+
+- [x] Added `touch-action: none` and `user-select: none` on `#canvas-wrap` and `#game-canvas`, plus `aspect-ratio: 1200 / 680` scaling (`css/style.css`, `index.html`).
+- [x] Added tablet (`<= 900px`) and mobile (`<= 640px`) responsive rules for `#hud-top`, `#hud-bottom`, `.action-btn` (`min-height: 44px` touch targets), `.menu-secondary-grid`, and `.tutorial-banner`.
+- [x] Verified all existing gameplay, 5 levels, achievements, audio, and save systems via `node tests/verify.mjs`.
