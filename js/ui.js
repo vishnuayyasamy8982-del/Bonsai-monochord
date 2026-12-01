@@ -279,6 +279,57 @@ export class UIController {
     }
   }
 
+  _isLevelUnlocked(levelId, progress) {
+    if (levelId <= 1) return true;
+    return Boolean(progress.levels[levelId - 1]?.completed || progress.levels[levelId]?.completed);
+  }
+
+  _buildLevelPreviewSvg(lvl, unlocked) {
+    const skyTop = lvl.theme?.skyTop || '#16221c';
+    const skyBottom = lvl.theme?.skyBottom || '#243a2e';
+    const stone = lvl.theme?.terraceStone || '#2f4238';
+    const accent = lvl.monochords?.[0]?.accentColor || '#e9c46a';
+    const petal = lvl.theme?.petalColor || '#ffd6a5';
+    const isDual = lvl.monochords.length > 1;
+    const isBamboo = lvl.theme?.bonsaiStyle === 'bamboo-maze';
+
+    return `
+      <svg class="level-preview-svg ${unlocked ? '' : 'is-locked'}" viewBox="0 0 240 84" aria-hidden="true">
+        <defs>
+          <linearGradient id="lvl-bg-${lvl.id}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${skyTop}" />
+            <stop offset="100%" stop-color="${skyBottom}" />
+          </linearGradient>
+        </defs>
+        <rect width="240" height="84" rx="8" fill="url(#lvl-bg-${lvl.id})" />
+        <rect x="0" y="64" width="240" height="20" fill="${stone}" opacity="0.9" />
+        ${
+          isBamboo
+            ? `<rect x="26" y="14" width="4" height="50" fill="#4f772d" opacity="0.55" />
+               <rect x="36" y="20" width="3" height="44" fill="#6a994e" opacity="0.45" />
+               <rect x="204" y="12" width="4" height="52" fill="#4f772d" opacity="0.55" />`
+            : `<circle cx="38" cy="36" r="14" fill="#2d6a4f" opacity="0.55" />
+               <circle cx="50" cy="40" r="10" fill="#40916c" opacity="0.55" />
+               <path d="M40 64 Q42 48 38 38" stroke="#6f4e37" stroke-width="3" fill="none" />`
+        }
+        <line x1="24" y1="64" x2="216" y2="64" stroke="${accent}" stroke-width="2" opacity="0.85" />
+        ${
+          isDual
+            ? `<line x1="76" y1="64" x2="76" y2="28" stroke="${accent}" stroke-width="1.5" stroke-dasharray="3 2" />
+               <line x1="76" y1="28" x2="104" y2="28" stroke="${accent}" stroke-width="1.5" stroke-dasharray="3 2" />
+               <line x1="168" y1="64" x2="168" y2="26" stroke="#95d5b2" stroke-width="1.5" stroke-dasharray="3 2" />
+               <line x1="168" y1="26" x2="136" y2="26" stroke="#95d5b2" stroke-width="1.5" stroke-dasharray="3 2" />
+               <circle cx="104" cy="28" r="4" fill="${petal}" />
+               <circle cx="136" cy="26" r="4" fill="#95d5b2" />`
+            : `<line x1="92" y1="64" x2="92" y2="28" stroke="${accent}" stroke-width="1.5" stroke-dasharray="3 2" />
+               <line x1="92" y1="28" x2="164" y2="28" stroke="${accent}" stroke-width="1.5" stroke-dasharray="3 2" />
+               <circle cx="164" cy="28" r="4.5" fill="${petal}" />`
+        }
+        ${!unlocked ? `<rect width="240" height="84" rx="8" fill="rgba(10, 16, 13, 0.55)" />` : ''}
+      </svg>
+    `;
+  }
+
   renderLevelCards() {
     const container = document.getElementById('level-cards-grid');
     const summaryBar = document.getElementById('levels-summary-bar');
@@ -288,58 +339,82 @@ export class UIController {
     let completedCount = 0;
     let totalStars = 0;
     let totalBestScore = 0;
+    const maxStars = LEVELS.length * 3;
 
-    LEVELS.forEach((lvl) => {
+    LEVELS.forEach((lvl, idx) => {
       const saved = progress.levels[lvl.id];
+      const unlocked = this._isLevelUnlocked(lvl.id, progress);
       const starsCount = saved ? saved.stars : 0;
       if (saved?.completed) completedCount += 1;
       totalStars += starsCount;
       totalBestScore += saved?.bestScore || 0;
 
-      const starStr = '★'.repeat(starsCount) + '☆'.repeat(3 - starsCount);
+      const starHtml =
+        `<span class="star-filled">${'★'.repeat(starsCount)}</span>` +
+        `<span class="star-empty">${'☆'.repeat(3 - starsCount)}</span>`;
       const targetsText = lvl.bells.map((b) => `${b.targetA}:${b.targetB}`).join(' & ');
-      const statusLabel = saved?.completed ? 'Harmonized' : 'Unexplored';
+      const statusLabel = !unlocked
+        ? '🔒 Locked'
+        : saved?.completed
+        ? '✓ Harmonized'
+        : '● Ready';
+      const diffKey = lvl.difficulty.toLowerCase();
 
       const card = document.createElement('div');
-      card.className = 'level-card';
+      card.className = `level-card ${unlocked ? 'is-unlocked' : 'is-locked'} ${saved?.completed ? 'is-completed' : ''}`;
+      card.style.animationDelay = `${idx * 55}ms`;
       card.innerHTML = `
-        <div>
+        <div class="level-card-head">
           <div class="level-card-top">
-            <span class="level-badge">Level ${lvl.id} • ${lvl.difficulty}</span>
-            <span class="level-stars" title="Best Rating">${starStr}</span>
+            <span class="level-badge">Level ${lvl.id}</span>
+            <span class="diff-badge diff-${diffKey}">${lvl.difficulty}</span>
           </div>
-          <h3>${lvl.name}</h3>
-          <p>${lvl.description}</p>
+          <span class="level-stars" title="Best Rating: ${starsCount}/3">${starHtml}</span>
         </div>
-        <div>
-          <div class="level-meta" style="margin-bottom: 12px;">
+        <div class="level-preview-wrap">
+          ${this._buildLevelPreviewSvg(lvl, unlocked)}
+        </div>
+        <div class="level-card-body">
+          <h3>${lvl.name}</h3>
+          <p>${unlocked ? lvl.description : `Complete Level ${lvl.id - 1} to unlock this bonsai terrace.`}</p>
+        </div>
+        <div class="level-card-foot">
+          <div class="level-meta">
             <span class="meta-chip">Ratios: ${targetsText}</span>
             <span class="meta-chip">Time: ${lvl.timeLimit}s</span>
             <span class="meta-chip">Moves: ${lvl.moves}</span>
-            <span class="meta-chip">${statusLabel}</span>
-            ${saved ? `<span class="meta-chip">Best: ${saved.bestScore}</span>` : ''}
+            <span class="meta-chip ${saved?.completed ? 'chip-done' : !unlocked ? 'chip-locked' : ''}">${statusLabel}</span>
+            ${saved ? `<span class="meta-chip chip-score">Best: ${saved.bestScore}</span>` : ''}
           </div>
-          <button class="menu-btn primary" data-level-id="${lvl.id}">
-            <span>Play Level ${lvl.id}</span>
-            <span class="btn-arrow">→</span>
+          <button class="menu-btn ${unlocked ? 'primary' : 'locked-btn'}" data-level-id="${lvl.id}" ${unlocked ? '' : 'disabled'}>
+            <span>${!unlocked ? `Locked` : saved?.completed ? `Replay Level ${lvl.id}` : `Play Level ${lvl.id}`}</span>
+            <span class="btn-arrow">${unlocked ? '→' : '🔒'}</span>
           </button>
         </div>
       `;
 
-      card.querySelector('button').addEventListener('click', () => {
-        if (this.callbacks.onUiClick) this.callbacks.onUiClick();
-        this.callbacks.onStartLevel(lvl.id);
-      });
+      const btn = card.querySelector('button');
+      if (unlocked) {
+        btn.addEventListener('click', () => {
+          if (this.callbacks.onUiClick) this.callbacks.onUiClick();
+          this.callbacks.onStartLevel(lvl.id);
+        });
+      }
       container.appendChild(card);
     });
 
+    const progressPct = Math.round((completedCount / LEVELS.length) * 100);
     if (summaryBar) {
       summaryBar.innerHTML = `
-        <span>Terraces Completed: <strong>${completedCount} / ${LEVELS.length}</strong></span>
-        <span>•</span>
-        <span>Stars Earned: <strong>${totalStars} / ${LEVELS.length * 3} ★</strong></span>
-        <span>•</span>
-        <span>Combined Best Score: <strong>${totalBestScore}</strong></span>
+        <div class="summary-metrics">
+          <span>Terraces Completed: <strong>${completedCount} / ${LEVELS.length}</strong></span>
+          <span>Stars Earned: <strong>${totalStars} / ${maxStars} ★</strong></span>
+          <span>Progress: <strong>${progressPct}%</strong></span>
+          <span>Combined Best: <strong>${totalBestScore}</strong></span>
+        </div>
+        <div class="levels-progress-track" aria-label="Overall Progress ${progressPct}%">
+          <div class="levels-progress-fill" style="width: ${progressPct}%"></div>
+        </div>
       `;
     }
   }

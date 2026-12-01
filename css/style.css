@@ -1068,3 +1068,247 @@ kbd {
   .menu-secondary-grid,
   .menu-howto-strip { grid-template-columns: 1fr; }
 }
+
+/* === Phase 14: Redesigned Level Selection Screen === */
+.levels-summary-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 28, 22, 0.92), rgba(24, 42, 33, 0.86));
+  border: 1px solid rgba(149, 213, 178, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.summary-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  color: #cfe4d6;
+}
+
+.summary-metrics strong {
+  color: #e9c46a;
+}
+
+.levels-progress-track {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  height: 10px;
+  min-height: 10px;
+  border-radius: 999px;
+  background: rgba(8, 14, 11, 0.75);
+  overflow: hidden;
+  border: 1px solid rgba(149, 213, 178, 0.16);
+}
+
+.levels-progress-fill {
+  display: block;
+  height: 100%;
+  min-height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #52b788, #95d5b2, #e9c46a);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+  max-height: 62vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 4px 8px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+@keyframes cardFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(22, 36, 29, 0.95), rgba(14, 24, 19, 0.96));
+  border: 1px solid rgba(149, 213, 178, 0.2);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  animation: cardFadeSlideIn 0.35s ease both;
+}
+
+.level-card.is-unlocked:hover {
+  transform: translateY(-4px);
+  border-color: rgba(233, 196, 106, 0.55);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(233, 196, 106, 0.18);
+}
+
+.level-card.is-locked {
+  opacity: 0.72;
+  background: linear-gradient(160deg, rgba(16, 23, 19, 0.92), rgba(11, 16, 14, 0.94));
+  border-color: rgba(149, 213, 178, 0.1);
+}
+
+.level-card.is-completed {
+  border-color: rgba(82, 183, 136, 0.42);
+}
+
+.level-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.level-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diff-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(149, 213, 178, 0.16);
+  color: #b7e4c7;
+}
+
+.diff-badge.diff-guided,
+.diff-badge.diff-easy {
+  background: rgba(82, 183, 136, 0.22);
+  color: #95d5b2;
+}
+
+.diff-badge.diff-moderate,
+.diff-badge.diff-intermediate {
+  background: rgba(233, 196, 106, 0.2);
+  color: #f4d58d;
+}
+
+.diff-badge.diff-advanced,
+.diff-badge.diff-hard {
+  background: rgba(244, 162, 97, 0.22);
+  color: #f4a261;
+}
+
+.diff-badge.diff-master {
+  background: rgba(231, 111, 81, 0.24);
+  color: #ff9f80;
+}
+
+.level-stars {
+  font-size: 1rem;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+
+.star-filled {
+  color: #e9c46a;
+  text-shadow: 0 0 8px rgba(233, 196, 106, 0.45);
+}
+
+.star-empty {
+  color: rgba(255, 255, 255, 0.22);
+}
+
+.level-preview-wrap {
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(149, 213, 178, 0.16);
+}
+
+.level-preview-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.level-card-body h3 {
+  margin: 0 0 6px;
+  font-size: 1.08rem;
+  color: #f2f7f4;
+}
+
+.level-card-body p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #b7ccc0;
+}
+
+.level-card-foot .level-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.meta-chip.chip-done {
+  background: rgba(82, 183, 136, 0.2);
+  color: #95d5b2;
+  border-color: rgba(82, 183, 136, 0.35);
+}
+
+.meta-chip.chip-locked {
+  background: rgba(255, 255, 255, 0.06);
+  color: #9aa8a0;
+}
+
+.meta-chip.chip-score {
+  background: rgba(233, 196, 106, 0.16);
+  color: #e9c46a;
+}
+
+.menu-btn.locked-btn {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: rgba(255, 255, 255, 0.07);
+  color: #9aa8a0;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 640px) {
+  .modal-card.wide-card {
+    width: calc(100vw - 24px);
+    max-width: 100%;
+    padding: 14px;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+  .level-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 56vh;
+    overflow-x: hidden;
+  }
+  .level-card {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .summary-metrics {
+    font-size: 0.82rem;
+    gap: 6px 12px;
+  }
+}

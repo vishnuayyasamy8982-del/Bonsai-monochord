@@ -154,3 +154,12 @@
 - [x] Added **Level 3: Stone Courtyard** (`3 : 5`), **Level 4: Bamboo Maze** (`1 : 2` & `1 : 3`), and **Level 5: Master Harmony** (`3 : 5` & `2 : 5`) in `js/levels.js`, preserving Levels 1 and 2 unchanged.
 - [x] Added bamboo-maze terrace rendering (`_drawBambooSilhouettes` in `js/renderer.js`) and updated `UIController._getRecommendedLevelId()` and `showLevelComplete()` in `js/ui.js` for 5-level progression and the `"Grand Master Harmony Achieved!"` finale.
 - [x] Added `testLevels3To5SolvabilityPhase13()` in `tests/verify.mjs` and verified all 5 levels in Node and live browser playthrough with 0 console errors.
+
+---
+
+## Phase 14: Level Selection UI Redesign
+
+- [x] Redesigned the Level Selection screen (`js/ui.js`, `css/style.css`, `index.html`) with a nature-inspired dark forest green & wood-accented card grid, difficulty badges, inline SVG miniature terrace previews, star ratings (`★` / `☆`), and smooth hover/entrance animations.
+- [x] Implemented sequential level unlocking (`_isLevelUnlocked` in `js/ui.js`) preserving existing saved progress while locking unreached levels (`🔒 Locked`).
+- [x] Added an overall progress summary bar with completed count, total stars earned, progress percentage, combined best score, and a visual gradient progress bar (`.levels-progress-track` / `.levels-progress-fill`).
+- [x] Verified desktop (`1280x800`) and mobile (`375x812`) responsiveness with 0 horizontal overflow and 0 JavaScript console errors.
