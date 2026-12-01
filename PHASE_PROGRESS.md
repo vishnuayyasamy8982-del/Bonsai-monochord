@@ -54,4 +54,13 @@
 - [x] Offscreen static terrace & grid backdrop caching (`TerraceRenderer._backdropCanvas`) + O(1) swap-remove pre-allocated particle pool (`MAX_PARTICLES = 180`).
 - [x] Eliminated per-frame allocations during gameplay: cached sightline traces (`_sightlineCache`), reused `Monochord._pulseObj` with integer `nextBounceIdx` (zero `Set`), precomputed rail/fret geometry, pre-bound `_monochordCallbacks`, and reused `_hudSnapshot`.
 - [x] Formalized state machine with `VALID_TRANSITIONS` and `_transitionState(nextState)`.
-- [x] Handled browser tab visibility (`visibilitychange` & `window.blur`): suspends RAF & AudioContext, cancels active drags, auto-pauses active gameplay, and resets `lastFrameTime` on return.
+- [x] **Phase 02: Game Engine Improvements** — Fixed-timestep simulation accumulator (`1/60s`), exponential smoothing across refresh rates, offscreen backdrop caching, pre-allocated particle pool, sightline caching, formal state transitions, and `visibilitychange` tab handling.
+
+---
+
+## Phase 03: Main Menu UI Enhancement
+
+- [x] Redesigned title screen (`#screen-menu`) with bonsai crest, vibrating string divider, quick 3-step How-to-Play strip, and live Game Information progress bar (`G1475`, genre, completed terraces & stars).
+- [x] Upgraded Play button (`#btn-play`) into a lacquered jade-gold hero CTA with dynamic level recommendation subtitle (`Begin Level 1` / `Continue Level 2`) and hover sheen sweep.
+- [x] Enhanced Level Selection (`#screen-levels`) with combined garden summary bar (completed terraces, stars earned, combined best score), status labels (`Harmonized` / `Unexplored`), and `Back to Title` footer button.
+- [x] Enhanced How to Play & Game Info dialog (`#screen-instructions`) and added smooth cross-fade/scale CSS overlay transitions, tactile hover/click button animations, and `AudioEngine.playUiClick()` feedback.

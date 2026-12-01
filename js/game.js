@@ -121,6 +121,7 @@ export class Game {
       onTogglePruneMode: () => this.togglePruneMode(),
       onToggleMute: () => this.audio.toggleMute(),
       onAudioChange: (partial) => this.audio.updateSettings(partial),
+      onUiClick: () => this.audio.playUiClick(),
       getAudioSettings: () => this.audio.settings,
     });
 
@@ -228,6 +229,7 @@ export class Game {
   quitToMenu() {
     this._transitionState(GAME_STATES.MENU);
     this.ui.setHudVisible(false);
+    this.ui.refreshMenuInfo();
     this.ui.showScreen('menu');
     this._loadPreviewScene(1);
   }

@@ -118,34 +118,74 @@
 
       <!-- OVERLAY: Main Menu -->
       <section id="screen-menu" class="overlay-screen active" aria-label="Main Menu">
-        <div class="panel menu-card">
+        <div class="panel menu-card menu-card-enhanced">
           <div class="game-emblem">
-            <span class="emblem-tag">G1475 • ZEN RESOURCE PUZZLE</span>
+            <div class="crest-row">
+              <img src="assets/images/favicon.svg" alt="Bonsai Monochord Crest" class="menu-crest" />
+              <span class="emblem-tag">G1475 • ZEN RESOURCE PUZZLE</span>
+            </div>
             <h1 class="game-title">Bonsai Monochord</h1>
-            <p class="game-subtitle">Divide vibrating strings across miniature bonsai terraces using angled stone rebounds while pruning away overgrowing branch knots.</p>
+            <div class="zen-string-divider" aria-hidden="true">
+              <span class="string-peg"></span>
+              <span class="string-line"></span>
+              <span class="string-bridge"></span>
+              <span class="string-line"></span>
+              <span class="string-peg"></span>
+            </div>
+            <p class="game-subtitle">
+              Divide vibrating strings across miniature bonsai terraces using 45° angled stone rebounds while pruning away overgrowing branch knots.
+            </p>
           </div>
+
           <nav class="menu-nav" aria-label="Main Menu Navigation">
-            <button id="btn-play" class="menu-btn primary">
-              <span>Play Terrace</span>
+            <button id="btn-play" class="menu-btn primary hero-play-btn">
+              <span class="hero-play-left">
+                <span class="hero-play-badge" aria-hidden="true">〰</span>
+                <span class="hero-play-copy">
+                  <span class="hero-play-title">Play Terrace</span>
+                  <span id="btn-play-sub" class="hero-play-sub">Begin Level 1 — Morning Terrace</span>
+                </span>
+              </span>
               <span class="btn-arrow">→</span>
             </button>
-            <button id="btn-levels" class="menu-btn">
-              <span>Level Selection</span>
-              <span class="btn-arrow">◈</span>
-            </button>
-            <button id="btn-instructions" class="menu-btn">
-              <span>Instructions &amp; Ratios</span>
-              <span class="btn-arrow">?</span>
-            </button>
-            <button id="btn-settings" class="menu-btn">
-              <span>Settings</span>
-              <span class="btn-arrow">⚙</span>
-            </button>
+
+            <div class="menu-secondary-grid">
+              <button id="btn-levels" class="menu-btn">
+                <span>Level Selection</span>
+                <span class="btn-arrow">◈</span>
+              </button>
+              <button id="btn-instructions" class="menu-btn">
+                <span>How to Play</span>
+                <span class="btn-arrow">?</span>
+              </button>
+              <button id="btn-settings" class="menu-btn">
+                <span>Settings</span>
+                <span class="btn-arrow">⚙</span>
+              </button>
+            </div>
           </nav>
-          <div class="menu-footer">
-            <span>Mouse &amp; Keyboard Supported</span>
-            <span>•</span>
-            <span>2 Handcrafted Terraces</span>
+
+          <!-- Quick How-To-Play Strip -->
+          <div class="menu-howto-strip" aria-label="Quick How to Play Overview">
+            <div class="howto-step">
+              <span class="howto-num">1</span>
+              <span><strong>Slide Bridge</strong> to set string length <code>d₁</code></span>
+            </div>
+            <div class="howto-step">
+              <span class="howto-num">2</span>
+              <span><strong>Rebound</strong> off 45° bumpers along <code>d₂</code></span>
+            </div>
+            <div class="howto-step">
+              <span class="howto-num">3</span>
+              <span><strong>Prune Knots</strong> &amp; match exact ratio</span>
+            </div>
+          </div>
+
+          <!-- Game Information Footer -->
+          <div class="menu-info-bar" aria-label="Game Information">
+            <span class="info-chip">ID: <strong>G1475</strong></span>
+            <span class="info-chip">Genre: <strong>Resource Management</strong></span>
+            <span id="menu-progress-pill" class="info-chip highlight-chip">0 / 2 Terraces • 0 ★</span>
           </div>
         </div>
       </section>
@@ -160,18 +200,22 @@
             </div>
             <button id="btn-levels-back" class="close-btn" aria-label="Back to Menu">✕</button>
           </div>
+          <div id="levels-summary-bar" class="levels-summary-bar"></div>
           <div id="level-cards-grid" class="level-grid">
             <!-- Populated dynamically by ui.js -->
+          </div>
+          <div class="modal-footer">
+            <button id="btn-levels-return" class="menu-btn compact">← Back to Title</button>
           </div>
         </div>
       </section>
 
-      <!-- OVERLAY: Instructions -->
+      <!-- OVERLAY: Instructions / How to Play -->
       <section id="screen-instructions" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Instructions">
         <div class="panel modal-card wide-card">
           <div class="modal-header">
             <div>
-              <span class="eyebrow">HOW TO PLAY</span>
+              <span class="eyebrow">HOW TO PLAY &amp; GAME INFO</span>
               <h2>Harmony, Ratios &amp; Pruning</h2>
             </div>
             <button id="btn-instructions-back" class="close-btn" aria-label="Back to Menu">✕</button>
@@ -195,7 +239,7 @@
               </ul>
             </div>
             <div class="inst-block">
-              <h3>4. Controls</h3>
+              <h3>4. Controls &amp; Game Info</h3>
               <ul class="controls-list">
                 <li><span>Drag Wooden Bridge / <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd></span><span>Slide Bridge</span></li>
                 <li><span>Click Pluck / <kbd>Space</kbd></span><span>Pluck Active String</span></li>
@@ -204,9 +248,11 @@
                 <li><span>Click Sprout Knot / <kbd>E</kbd></span><span>Prune Overgrowing Knot</span></li>
                 <li><span><kbd>P</kbd> or <kbd>Esc</kbd> / <kbd>R</kbd></span><span>Pause / Instant Restart</span></li>
               </ul>
+              <p class="game-info-note">G1475 • Bonsai Monochord • Pure HTML5 Canvas &amp; Web Audio API • 2 Handcrafted Stages</p>
             </div>
           </div>
-          <div class="modal-footer">
+          <div class="modal-footer modal-footer-split">
+            <button id="btn-instructions-return" class="menu-btn compact">← Back to Title</button>
             <button id="btn-instructions-play" class="menu-btn primary compact">Start Level 1 →</button>
           </div>
         </div>

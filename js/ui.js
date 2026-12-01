@@ -42,6 +42,7 @@ export class UIController {
 
     this._bindEvents();
     this._syncSettingsUI();
+    this.refreshMenuInfo();
   }
 
   _loadPrefs() {
@@ -64,31 +65,51 @@ export class UIController {
 
   _bindEvents() {
     // Main Menu
+    const clickSfx = () => {
+      if (this.callbacks.onUiClick) this.callbacks.onUiClick();
+    };
+
     document.getElementById('btn-play').addEventListener('click', () => {
-      this.callbacks.onStartLevel(1);
+      clickSfx();
+      const targetId = this._getRecommendedLevelId();
+      this.callbacks.onStartLevel(targetId);
     });
     document.getElementById('btn-levels').addEventListener('click', () => {
+      clickSfx();
       this.renderLevelCards();
       this.showScreen('levels');
     });
     document.getElementById('btn-instructions').addEventListener('click', () => {
+      clickSfx();
       this.showScreen('instructions');
     });
     document.getElementById('btn-settings').addEventListener('click', () => {
+      clickSfx();
       this.returnScreenFromSettings = 'menu';
       this.showScreen('settings');
     });
 
     // Level Selection
     document.getElementById('btn-levels-back').addEventListener('click', () => {
+      clickSfx();
+      this.showScreen('menu');
+    });
+    document.getElementById('btn-levels-return').addEventListener('click', () => {
+      clickSfx();
       this.showScreen('menu');
     });
 
     // Instructions
     document.getElementById('btn-instructions-back').addEventListener('click', () => {
+      clickSfx();
+      this.showScreen('menu');
+    });
+    document.getElementById('btn-instructions-return').addEventListener('click', () => {
+      clickSfx();
       this.showScreen('menu');
     });
     document.getElementById('btn-instructions-play').addEventListener('click', () => {
+      clickSfx();
       this.callbacks.onStartLevel(1);
     });
 
@@ -222,16 +243,60 @@ export class UIController {
     }
   }
 
+  _getRecommendedLevelId() {
+    const progress = loadProgress();
+    const l1Done = progress.levels[1]?.completed;
+    const l2Done = progress.levels[2]?.completed;
+    if (l1Done && !l2Done) return 2;
+    return 1;
+  }
+
+  refreshMenuInfo() {
+    const progress = loadProgress();
+    let completedCount = 0;
+    let totalStars = 0;
+    LEVELS.forEach((lvl) => {
+      const saved = progress.levels[lvl.id];
+      if (saved?.completed) completedCount += 1;
+      totalStars += saved?.stars || 0;
+    });
+
+    const pill = document.getElementById('menu-progress-pill');
+    if (pill) {
+      pill.textContent = `${completedCount} / ${LEVELS.length} Terraces • ${totalStars} ★`;
+    }
+
+    const sub = document.getElementById('btn-play-sub');
+    if (sub) {
+      const recId = this._getRecommendedLevelId();
+      const recLevel = LEVELS.find((l) => l.id === recId) || LEVELS[0];
+      sub.textContent =
+        recId > 1
+          ? `Continue Level ${recLevel.id} — ${recLevel.name}`
+          : `Begin Level ${recLevel.id} — ${recLevel.name}`;
+    }
+  }
+
   renderLevelCards() {
     const container = document.getElementById('level-cards-grid');
+    const summaryBar = document.getElementById('levels-summary-bar');
     const progress = loadProgress();
     container.innerHTML = '';
+
+    let completedCount = 0;
+    let totalStars = 0;
+    let totalBestScore = 0;
 
     LEVELS.forEach((lvl) => {
       const saved = progress.levels[lvl.id];
       const starsCount = saved ? saved.stars : 0;
+      if (saved?.completed) completedCount += 1;
+      totalStars += starsCount;
+      totalBestScore += saved?.bestScore || 0;
+
       const starStr = '★'.repeat(starsCount) + '☆'.repeat(3 - starsCount);
       const targetsText = lvl.bells.map((b) => `${b.targetA}:${b.targetB}`).join(' & ');
+      const statusLabel = saved?.completed ? 'Harmonized' : 'Unexplored';
 
       const card = document.createElement('div');
       card.className = 'level-card';
@@ -249,6 +314,7 @@ export class UIController {
             <span class="meta-chip">Ratios: ${targetsText}</span>
             <span class="meta-chip">Time: ${lvl.timeLimit}s</span>
             <span class="meta-chip">Moves: ${lvl.moves}</span>
+            <span class="meta-chip">${statusLabel}</span>
             ${saved ? `<span class="meta-chip">Best: ${saved.bestScore}</span>` : ''}
           </div>
           <button class="menu-btn primary" data-level-id="${lvl.id}">
@@ -259,10 +325,21 @@ export class UIController {
       `;
 
       card.querySelector('button').addEventListener('click', () => {
+        if (this.callbacks.onUiClick) this.callbacks.onUiClick();
         this.callbacks.onStartLevel(lvl.id);
       });
       container.appendChild(card);
     });
+
+    if (summaryBar) {
+      summaryBar.innerHTML = `
+        <span>Terraces Completed: <strong>${completedCount} / ${LEVELS.length}</strong></span>
+        <span>•</span>
+        <span>Stars Earned: <strong>${totalStars} / ${LEVELS.length * 3} ★</strong></span>
+        <span>•</span>
+        <span>Combined Best Score: <strong>${totalBestScore}</strong></span>
+      `;
+    }
   }
 
   updateHud({

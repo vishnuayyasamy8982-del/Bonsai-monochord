@@ -276,4 +276,14 @@ export class AudioEngine {
       peakGain: 0.22,
     });
   }
+
+  playUiClick() {
+    this._playTone({
+      type: 'triangle',
+      startFreq: 520,
+      endFreq: 340,
+      duration: 0.055,
+      peakGain: 0.1,
+    });
+  }
 }
