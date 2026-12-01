@@ -352,7 +352,9 @@ export class UIController {
     score,
     timeRemaining,
     movesLeft,
+    maxMoves,
     shearsLeft,
+    maxShears,
     integrity,
     maxIntegrity,
     bridgeCount,
@@ -377,20 +379,49 @@ export class UIController {
     document.getElementById('hud-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     document.getElementById('hud-timer-pill').classList.toggle('warning', timeRemaining <= 15);
 
-    document.getElementById('hud-moves').textContent = String(movesLeft);
-    document.getElementById('hud-shears').textContent = String(shearsLeft);
+    const safeMoves = Math.max(0, movesLeft);
+    const safeShears = Math.max(0, shearsLeft);
+    const safeIntegrity = Math.max(0, integrity);
 
-    const dots = '●'.repeat(integrity) + '○'.repeat(Math.max(0, maxIntegrity - integrity));
+    const movesEl = document.getElementById('hud-moves');
+    const nextMovesText = `${safeMoves} / ${maxMoves}`;
+    const movesChanged = movesEl.textContent !== '' && movesEl.textContent !== nextMovesText;
+    movesEl.textContent = nextMovesText;
+    const movesPill = document.getElementById('hud-moves-pill');
+    movesPill.classList.toggle('warning', safeMoves > 0 && safeMoves <= 3);
+    movesPill.classList.toggle('depleted', safeMoves === 0);
+    if (movesChanged && safeMoves < maxMoves) {
+      this._flashResourcePill(movesPill);
+    }
+
+    const shearsEl = document.getElementById('hud-shears');
+    const nextShearsText = `${safeShears} / ${maxShears}`;
+    const shearsChanged = shearsEl.textContent !== '' && shearsEl.textContent !== nextShearsText;
+    shearsEl.textContent = nextShearsText;
+    const shearsPill = document.getElementById('hud-shears-pill');
+    shearsPill.classList.toggle('depleted', safeShears === 0);
+    if (shearsChanged && safeShears < maxShears) {
+      this._flashResourcePill(shearsPill);
+    }
+
+    const dots = '●'.repeat(safeIntegrity) + '○'.repeat(Math.max(0, maxIntegrity - safeIntegrity));
     const integEl = document.getElementById('hud-integrity');
     integEl.textContent = dots;
-    integEl.style.color = integrity <= 1 ? 'var(--accent-danger)' : 'var(--accent-jade)';
+    integEl.style.color = safeIntegrity <= 1 ? 'var(--accent-danger)' : 'var(--accent-jade)';
+    document.getElementById('hud-integrity-pill').classList.toggle('warning', safeIntegrity <= 1);
 
     document.getElementById('btn-switch-bridge').disabled = bridgeCount <= 1;
-    document.getElementById('btn-flip-bumper').disabled = !hasAdjustableBumper || movesLeft <= 0;
+    document.getElementById('btn-flip-bumper').disabled = !hasAdjustableBumper || safeMoves <= 0;
 
     const pruneBtn = document.getElementById('btn-prune-mode');
-    pruneBtn.disabled = shearsLeft <= 0;
+    pruneBtn.disabled = safeShears <= 0;
     pruneBtn.classList.toggle('active-mode', pruneMode);
+  }
+
+  _flashResourcePill(el) {
+    el.classList.remove('resource-spent');
+    void el.offsetWidth;
+    el.classList.add('resource-spent');
   }
 
   updateTutorialBanner(badge, text) {

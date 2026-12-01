@@ -190,22 +190,49 @@ function testLevel2SolvabilityAndGrowth() {
 function testResourceManagement() {
   const player = new PlayerState();
   player.resetForLevel(LEVELS[1]);
-  assert.equal(player.movesLeft, 22);
-  assert.equal(player.shearsLeft, 2);
+  assert.equal(player.movesLeft, LEVELS[1].moves);
+  assert.equal(player.maxMoves, LEVELS[1].moves);
+  assert.equal(player.shearsLeft, LEVELS[1].shears);
+  assert.equal(player.maxShears, LEVELS[1].shears);
   assert.equal(player.integrity, 3);
 
   assert.equal(player.spendMoves(3), true);
-  assert.equal(player.movesLeft, 19);
+  assert.equal(player.movesLeft, LEVELS[1].moves - 3);
   assert.equal(player.movesUsed, 3);
+
+  // Prevent negative, zero, NaN, and unaffordable resource spends
   assert.equal(player.spendMoves(99), false);
+  assert.equal(player.spendMoves(-5), false);
+  assert.equal(player.spendMoves(0), false);
+  assert.equal(player.spendMoves(NaN), false);
+  assert.equal(player.canAffordMove(-1), false);
+  assert.equal(player.movesLeft, LEVELS[1].moves - 3);
 
   assert.equal(player.spendShear(), true);
-  assert.equal(player.shearsLeft, 1);
+  assert.equal(player.shearsLeft, LEVELS[1].shears - 1);
+  assert.equal(player.shearsUsed, 1);
   assert.equal(player.score, 50);
+
+  // Deplete shears and verify non-negative clamp
+  assert.equal(player.spendShear(), true);
+  assert.equal(player.shearsLeft, 0);
+  assert.equal(player.spendShear(), false);
+  assert.equal(player.shearsLeft, 0);
 
   assert.equal(player.damageIntegrity(), 2);
   assert.equal(player.damageIntegrity(), 1);
   assert.equal(player.damageIntegrity(), 0);
+  assert.equal(player.damageIntegrity(), 0);
+
+  // Reset restores all resources cleanly
+  player.resetForLevel(LEVELS[0]);
+  assert.equal(player.movesLeft, LEVELS[0].moves);
+  assert.equal(player.maxMoves, LEVELS[0].moves);
+  assert.equal(player.shearsLeft, LEVELS[0].shears);
+  assert.equal(player.shearsUsed, 0);
+  assert.equal(player.movesUsed, 0);
+  assert.equal(player.integrity, LEVELS[0].integrity);
+  assert.equal(player.score, 0);
 }
 
 function testEngineConsistency() {

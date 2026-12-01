@@ -106,7 +106,9 @@ export class Game {
       score: 0,
       timeRemaining: 0,
       movesLeft: 0,
+      maxMoves: 0,
       shearsLeft: 0,
+      maxShears: 0,
       integrity: 3,
       maxIntegrity: 3,
       bridgeCount: 1,
@@ -388,7 +390,7 @@ export class Game {
   }
 
   _commitPlayerMoves(cost, bridge) {
-    this.player.spendMoves(cost);
+    if (!this.player.spendMoves(cost)) return;
     const mono = this.getMonochordForBridge(bridge);
     const d1 = mono.getLengthToBridge(bridge.col);
     this.audio.playBridgeMove(d1);
@@ -401,7 +403,20 @@ export class Game {
       this._advanceCanopyGrowth();
     }
 
+    this._checkResourceWarnings();
     this._syncHud();
+  }
+
+  _checkResourceWarnings() {
+    if (this.player.movesLeft === 3) {
+      this.ui.showToast('Only 3 Pruning Moves remaining!', 'info', 2000);
+    } else if (this.player.movesLeft === 0) {
+      if (this._canAnyUnalignedBellWinWithoutMoves()) {
+        this.ui.showToast('Final move used — Pluck now to harmonize!', 'info', 2400);
+      } else {
+        this.ui.showToast('0 Moves left! Press R to Restart if misaligned.', 'error', 2600);
+      }
+    }
   }
 
   _advanceCanopyGrowth() {
@@ -430,11 +445,12 @@ export class Game {
     }
 
     if (bumper.toggle()) {
+      if (!this.player.spendMoves(1)) return;
       this._invalidateSightlines();
-      this.player.spendMoves(1);
       this.audio.playBounce();
       this._spawnGridParticles(bumper.col, bumper.row, '#e9c46a', 8);
       this._advanceCanopyGrowth();
+      this._checkResourceWarnings();
       this._syncHud();
     }
   }
@@ -446,8 +462,14 @@ export class Game {
       return;
     }
 
-    // If only one prunable sprout exists and player pressed E, hint or prune directly if blocking
-    const blockingSprouts = this.knots.filter((k) => k.kind === 'sprout' && k.isBlocking());
+    const prunableSprouts = this.knots.filter((k) => k.canPrune());
+    if (prunableSprouts.length === 0) {
+      this.ui.showToast('All canopy sprouts are already trimmed!', 'info', 1800);
+      return;
+    }
+
+    // If only one blocking sprout exists and player pressed E, prune directly
+    const blockingSprouts = prunableSprouts.filter((k) => k.isBlocking());
     if (!this.player.pruneMode && blockingSprouts.length === 1) {
       this.pruneKnot(blockingSprouts[0]);
       return;
@@ -478,7 +500,11 @@ export class Game {
     this.player.pruneMode = false;
     this.audio.playPrune();
     this._spawnGridParticles(knot.col, knot.row, '#95d5b2', 14);
-    this.ui.showToast('Sprout trimmed! Path cleared (+50).', 'success');
+    const shearNoun = this.player.shearsLeft === 1 ? 'Shear' : 'Shears';
+    this.ui.showToast(
+      `Sprout trimmed! ${this.player.shearsLeft} Prune ${shearNoun} left (+50).`,
+      'success'
+    );
     this._syncHud();
   }
 
@@ -745,7 +771,9 @@ export class Game {
     snap.score = this.player.score;
     snap.timeRemaining = this.timeRemaining;
     snap.movesLeft = this.player.movesLeft;
+    snap.maxMoves = this.player.maxMoves;
     snap.shearsLeft = this.player.shearsLeft;
+    snap.maxShears = this.player.maxShears;
     snap.integrity = this.player.integrity;
     snap.maxIntegrity = this.player.maxIntegrity;
     snap.bridgeCount = this.bridges.length;

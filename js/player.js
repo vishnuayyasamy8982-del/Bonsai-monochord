@@ -2,6 +2,7 @@
  * player.js
  * Manages player resources (moves, shears, string integrity, score),
  * active bridge selection, prune mode toggle, and progress persistence.
+ * All resource counters are clamped >= 0 and validated against finite numbers.
  */
 
 const PROGRESS_KEY = 'bonsai_monochord_progress_v1';
@@ -9,35 +10,48 @@ const PROGRESS_KEY = 'bonsai_monochord_progress_v1';
 export class PlayerState {
   constructor() {
     this.movesLeft = 0;
+    this.maxMoves = 0;
     this.shearsLeft = 0;
+    this.maxShears = 0;
     this.integrity = 3;
     this.maxIntegrity = 3;
     this.score = 0;
     this.movesUsed = 0;
+    this.shearsUsed = 0;
     this.activeBridgeIndex = 0;
     this.pruneMode = false;
   }
 
   resetForLevel(levelConfig) {
-    this.movesLeft = levelConfig.moves;
-    this.shearsLeft = levelConfig.shears;
-    this.integrity = levelConfig.integrity;
-    this.maxIntegrity = levelConfig.integrity;
+    const safeMoves = Math.max(0, Math.round(levelConfig.moves || 0));
+    const safeShears = Math.max(0, Math.round(levelConfig.shears || 0));
+    const safeIntegrity = Math.max(1, Math.round(levelConfig.integrity || 3));
+
+    this.movesLeft = safeMoves;
+    this.maxMoves = safeMoves;
+    this.shearsLeft = safeShears;
+    this.maxShears = safeShears;
+    this.integrity = safeIntegrity;
+    this.maxIntegrity = safeIntegrity;
     this.score = 0;
     this.movesUsed = 0;
+    this.shearsUsed = 0;
     this.activeBridgeIndex = 0;
     this.pruneMode = false;
   }
 
   canAffordMove(cost = 1) {
-    return this.movesLeft >= cost;
+    const n = Math.floor(cost);
+    return Number.isFinite(cost) && n > 0 && this.movesLeft >= n;
   }
 
   spendMoves(cost = 1) {
-    if (cost <= 0) return true;
-    if (this.movesLeft < cost) return false;
-    this.movesLeft -= cost;
-    this.movesUsed += cost;
+    const n = Math.floor(cost);
+    if (!Number.isFinite(cost) || n <= 0 || this.movesLeft < n) {
+      return false;
+    }
+    this.movesLeft = Math.max(0, this.movesLeft - n);
+    this.movesUsed += n;
     return true;
   }
 
@@ -47,7 +61,8 @@ export class PlayerState {
 
   spendShear() {
     if (this.shearsLeft <= 0) return false;
-    this.shearsLeft -= 1;
+    this.shearsLeft = Math.max(0, this.shearsLeft - 1);
+    this.shearsUsed += 1;
     this.score += 50;
     return true;
   }
@@ -58,7 +73,8 @@ export class PlayerState {
   }
 
   addScore(points) {
-    this.score += Math.max(0, Math.round(points));
+    if (!Number.isFinite(points)) return;
+    this.score = Math.max(0, this.score + Math.round(points));
   }
 }
 

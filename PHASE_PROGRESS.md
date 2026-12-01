@@ -131,3 +131,11 @@
 - [x] Added visual warning indicators: pulsing pink-amber warning ring when `movesUntilOvergrow <= 2`, and crimson `✕` hazard target ring directly on any knot threatened by the active sightline (`js/monochord.js`).
 - [x] Differentiated string-knot failure feedback (`Ancient Bark Knot` vs `Overgrown Sprout` with prune shortcut hint) in `js/game.js`.
 - [x] Added `validateLevelDesign(cfg)` (`js/levels.js`) and `testBranchKnotObstaclesPhase10` (`tests/verify.mjs`) verifying zero object overlaps and sufficient Prune Shears across all growing sprouts.
+
+---
+
+## Phase 11: Resource Management Improvements
+
+- [x] Hardened `PlayerState` (`js/player.js`): rejected non-positive/non-finite costs (`spendMoves`, `canAffordMove`), clamped all counters >= 0, and tracked `maxMoves`, `maxShears`, and `shearsUsed` across resets.
+- [x] Balanced move budgets (`js/levels.js`): Level 1 (`18` moves for `2` optimal, `2` shears, `120s`) and Level 2 (`20` moves for `8` optimal across 2 lanes, `2` shears, `75s`).
+- [x] Improved HUD resource display & feedback (`index.html`, `css/style.css`, `js/ui.js`, `js/game.js`): `remaining / max` counters (`18 / 18`, `2 / 2`), `.resource-spent` flash animation, low-move (`<= 3`) & depleted (`0`) pill indicators, clear low-move/0-move/prune toast feedback, and clean reset verification.
