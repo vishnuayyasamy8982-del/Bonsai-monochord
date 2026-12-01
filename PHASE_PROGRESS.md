@@ -139,3 +139,10 @@
 - [x] Hardened `PlayerState` (`js/player.js`): rejected non-positive/non-finite costs (`spendMoves`, `canAffordMove`), clamped all counters >= 0, and tracked `maxMoves`, `maxShears`, and `shearsUsed` across resets.
 - [x] Balanced move budgets (`js/levels.js`): Level 1 (`18` moves for `2` optimal, `2` shears, `120s`) and Level 2 (`20` moves for `8` optimal across 2 lanes, `2` shears, `75s`).
 - [x] Improved HUD resource display & feedback (`index.html`, `css/style.css`, `js/ui.js`, `js/game.js`): `remaining / max` counters (`18 / 18`, `2 / 2`), `.resource-spent` flash animation, low-move (`<= 3`) & depleted (`0`) pill indicators, clear low-move/0-move/prune toast feedback, and clean reset verification.
+
+---
+
+## Phase 12: Level 1 Gameplay Enhancement
+
+- [x] Added on-canvas Level 1 guided visual callouts (`TerraceRenderer.drawLevel1Guide` in `js/renderer.js`): pulsing `col 6` target fret ring when sliding the bridge, and `d₂ = 8` rebound callout badge when aligned at `1 : 2`.
+- [x] Verified Level 1 guided tutorial (`GUIDE 1/3` → `GUIDE 2/3` → `GUIDE 3/3`), bridge movement, exact `1 : 2` ratio validation, indirect `/` bumper rebound, restart, and Level 2 compatibility.

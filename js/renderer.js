@@ -618,6 +618,52 @@ export class TerraceRenderer {
     }));
   }
 
+  drawLevel1Guide(ctx, bridge, sight) {
+    if (!bridge || !sight) return;
+    const pulse = 0.65 + Math.sin(this.animTime * 4) * 0.35;
+    const isAtTargetCol = bridge.col === 6;
+
+    ctx.save();
+    if (!isAtTargetCol) {
+      // Highlight target fret col 6 on the monochord rail
+      const targetPos = gridToWorld(6, bridge.row);
+      ctx.strokeStyle = `rgba(233, 196, 106, ${0.45 + pulse * 0.4})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(targetPos.x, targetPos.y, 20 + pulse * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Label above target slot
+      ctx.fillStyle = 'rgba(15, 25, 19, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(targetPos.x - 24, targetPos.y - 42, 48, 16, 5);
+      ctx.fill();
+      ctx.fillStyle = '#e9c46a';
+      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('col 6', targetPos.x, targetPos.y - 34);
+    } else if (sight.evaluation && sight.evaluation.matched) {
+      // Show d2 = 8 rebound callout near the (6,4) stone bumper
+      const bmpPos = gridToWorld(6, 4);
+      ctx.fillStyle = 'rgba(15, 25, 19, 0.88)';
+      ctx.strokeStyle = 'rgba(99, 185, 124, 0.75)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(bmpPos.x - 32, bmpPos.y - 40, 64, 17, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#95d5b2';
+      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('d₂ = 8', bmpPos.x, bmpPos.y - 31.5);
+    }
+    ctx.restore();
+  }
+
   drawParticlesAndPetals(ctx, levelConfig) {
     // Drifting golden light motes (subtle environmental depth)
     ctx.save();

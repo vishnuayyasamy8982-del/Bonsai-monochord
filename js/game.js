@@ -846,6 +846,11 @@ export class Game {
     }
 
     this.renderer.drawParticlesAndPetals(ctx, this.levelConfig);
+
+    if (this.levelConfig.guided && this.state === GAME_STATES.PLAYING) {
+      const sight = this.computeSightline(activeBridge);
+      this.renderer.drawLevel1Guide(ctx, activeBridge, sight);
+    }
   }
 
   /* ================= INPUT HANDLING ================= */
