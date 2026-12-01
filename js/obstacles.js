@@ -98,12 +98,18 @@ export class BumperWall {
     ctx.fill();
     ctx.stroke();
 
-    // Center pivot pin on adjustable bamboo bumpers
+    // Center pivot pin & interactive rotation emblem on adjustable bamboo bumpers
     if (this.adjustable) {
       ctx.fillStyle = '#fff3b0';
       ctx.beginPath();
-      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.rotate(-angle);
+      ctx.fillStyle = 'rgba(255, 243, 176, 0.9)';
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('↻', 16, -13);
     }
 
     ctx.restore();
@@ -331,7 +337,14 @@ export class TargetBell {
     ctx.arc(0, 0, ringR, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Bell body (Japanese bronze/jade furin)
+    // Bell body (Japanese bronze/jade furin) + subtle top hanging hook
+    ctx.strokeStyle = 'rgba(233, 196, 106, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(0, -19);
+    ctx.stroke();
+
     const grad = ctx.createRadialGradient(-4, -5, 3, 0, 0, 18);
     if (this.harmonized) {
       grad.addColorStop(0, '#d8f3dc');

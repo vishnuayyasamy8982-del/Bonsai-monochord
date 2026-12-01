@@ -64,3 +64,12 @@
 - [x] Upgraded Play button (`#btn-play`) into a lacquered jade-gold hero CTA with dynamic level recommendation subtitle (`Begin Level 1` / `Continue Level 2`) and hover sheen sweep.
 - [x] Enhanced Level Selection (`#screen-levels`) with combined garden summary bar (completed terraces, stars earned, combined best score), status labels (`Harmonized` / `Unexplored`), and `Back to Title` footer button.
 - [x] Enhanced How to Play & Game Info dialog (`#screen-instructions`) and added smooth cross-fade/scale CSS overlay transitions, tactile hover/click button animations, and `AudioEngine.playUiClick()` feedback.
+
+---
+
+## Phase 04: Bonsai Environment Design
+
+- [x] Enhanced miniature bonsai terrace with stepped stone border, muted mossy courtyard, raked zen sand arcs, decorative water basin & arched cedar footbridge (Level 1), and split-lane cedar divider (Level 2).
+- [x] Added cedar wooden platforms beneath monochord arrays and richly layered bonsai trees (glazed pot, moss bed, S-curve bark highlight, twisting branches, 3-tone pine foliage pads).
+- [x] Added multi-layer misty mountain depth, distant bamboo silhouettes, sun/moon halo, diagonal natural sunlight shafts, pulsing Japanese stone lanterns (*Tōrō*), and drifting golden light motes.
+- [x] Sharpened visual distinction between muted decorative backdrop elements and crisp, high-contrast interactive puzzle objects (`↻` rotation badge on adjustable bamboo bumpers, hanging bell hooks).
