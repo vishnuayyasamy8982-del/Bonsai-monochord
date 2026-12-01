@@ -183,6 +183,16 @@ export class BranchKnot {
     return this.kind === 'sprout' && this.stage > 0;
   }
 
+  getCollisionRadius() {
+    if (this.kind === 'bark') return 19;
+    return this.stage === 0 ? 9 : this.stage === 1 ? 14 : 19;
+  }
+
+  movesUntilOvergrow() {
+    if (this.kind !== 'sprout' || this.growEveryMoves <= 0 || this.stage >= 2) return Infinity;
+    return this.growEveryMoves - this.movesCounter;
+  }
+
   onPlayerMove() {
     if (this.kind !== 'sprout' || this.growEveryMoves <= 0 || this.stage >= 2) {
       return false;
@@ -209,7 +219,8 @@ export class BranchKnot {
   }
 
   containsWorldPoint(wx, wy) {
-    return isPointNearGridCell(wx, wy, this.col, this.row, 22);
+    const hitRadius = Math.max(18, this.getCollisionRadius() + 3);
+    return isPointNearGridCell(wx, wy, this.col, this.row, hitRadius);
   }
 
   update(dt) {
@@ -220,27 +231,61 @@ export class BranchKnot {
 
   draw(ctx, pruneMode) {
     const pos = gridToWorld(this.col, this.row);
-    const x = pos.x;
+    const sway = Math.sin(this.swayPhase) * 1.2;
+    const hitShake =
+      this.hitTimer > 0 ? Math.sin(this.hitTimer * 58) * 3.2 * (this.hitTimer / 0.55) : 0;
+    const x = pos.x + sway + hitShake;
     const y = pos.y;
-    const sway = Math.sin(this.swayPhase) * 1.3;
 
     ctx.save();
-    ctx.translate(x + sway, y);
+    ctx.translate(x, y);
+
+    // Expanding crimson impact shockwave on collision
+    if (this.hitTimer > 0) {
+      const p = 1 - this.hitTimer / 0.55;
+      ctx.strokeStyle = `rgba(224, 108, 101, ${1 - p})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16 + p * 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Expanding jade trim ring when pruned
+    if (this.pruneTimer > 0) {
+      const p = 1 - this.pruneTimer / 0.45;
+      ctx.strokeStyle = `rgba(149, 213, 178, ${1 - p})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10 + p * 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     if (this.kind === 'bark') {
       // Ancient gnarled ironwood bark knot (unprunable)
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
       ctx.beginPath();
-      ctx.arc(0, 3, 19, 0, Math.PI * 2);
+      ctx.arc(0, 3, 20, 0, Math.PI * 2);
       ctx.fill();
+
+      // Radiating woody root spurs
+      ctx.strokeStyle = '#3b2619';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      for (let s = 0; s < 4; s++) {
+        const ang = (s / 4) * Math.PI * 2 + 0.4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * 10, Math.sin(ang) * 10);
+        ctx.lineTo(Math.cos(ang) * 20, Math.sin(ang) * 20);
+        ctx.stroke();
+      }
 
       ctx.fillStyle = this.hitTimer > 0 ? '#a8423f' : '#4a3222';
       ctx.strokeStyle = this.hitTimer > 0 ? '#ff9994' : '#24170e';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2;
-        const r = i % 2 === 0 ? 18 : 13;
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        const r = i % 2 === 0 ? 18.5 : 13.5;
         const px = Math.cos(ang) * r;
         const py = Math.sin(ang) * r;
         if (i === 0) ctx.moveTo(px, py);
@@ -250,11 +295,14 @@ export class BranchKnot {
       ctx.fill();
       ctx.stroke();
 
-      // Inner wood rings
+      // Concentric burl grain rings
       ctx.strokeStyle = '#704e36';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
       ctx.stroke();
 
       // Moss tuft
@@ -266,9 +314,19 @@ export class BranchKnot {
     } else {
       // Overgrowing sprout knot (prunable)
       const blocking = this.isBlocking();
-      const radius = this.stage === 0 ? 8 : this.stage === 1 ? 13 : 19;
+      const radius = this.getCollisionRadius();
+      const movesLeft = this.movesUntilOvergrow();
+      const urgent = !blocking && movesLeft <= 2;
 
-      if (this.canPrune() && (pruneMode || this.hovered)) {
+      // Imminent overgrowth warning pulse or prune target highlight
+      if (urgent) {
+        const warnAlpha = 0.45 + Math.sin(this.swayPhase * 3.5) * 0.35;
+        ctx.strokeStyle = `rgba(242, 166, 179, ${warnAlpha})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (this.canPrune() && (pruneMode || this.hovered)) {
         ctx.strokeStyle = '#f2a6b3';
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 3]);
@@ -278,15 +336,24 @@ export class BranchKnot {
         ctx.setLineDash([]);
       }
 
+      if (blocking) {
+        // Subtle hazard aura when sprout is overgrown & blocking
+        ctx.strokeStyle = this.hitTimer > 0 ? '#ff9994' : 'rgba(233, 196, 106, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       ctx.fillStyle = blocking
         ? this.hitTimer > 0
           ? '#e06c65'
           : '#386641'
         : this.stage === 1
-        ? 'rgba(106, 153, 78, 0.72)'
+        ? 'rgba(106, 153, 78, 0.78)'
         : 'rgba(149, 213, 178, 0.35)';
-      ctx.strokeStyle = blocking ? '#a7c957' : '#74c69d';
-      ctx.lineWidth = blocking ? 2.2 : 1.4;
+      ctx.strokeStyle = blocking ? '#e9c46a' : urgent ? '#f2a6b3' : '#74c69d';
+      ctx.lineWidth = blocking ? 2.2 : 1.5;
 
       ctx.beginPath();
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
@@ -308,16 +375,18 @@ export class BranchKnot {
 
       // Growth countdown pill when growing
       if (this.growEveryMoves > 0 && this.stage < 2) {
-        const left = this.growEveryMoves - this.movesCounter;
-        ctx.fillStyle = 'rgba(15, 25, 19, 0.85)';
+        ctx.fillStyle = 'rgba(15, 25, 19, 0.9)';
+        ctx.strokeStyle = urgent ? '#f2a6b3' : 'rgba(217, 197, 154, 0.35)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(-12, 13, 24, 14, 5);
+        ctx.roundRect(-13, 13, 26, 14, 5);
         ctx.fill();
-        ctx.fillStyle = left <= 2 ? '#f2a6b3' : '#e9c46a';
+        ctx.stroke();
+        ctx.fillStyle = urgent ? '#f2a6b3' : '#e9c46a';
         ctx.font = 'bold 9px Consolas, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`${left}m`, 0, 20);
+        ctx.fillText(`${movesLeft}m`, 0, 20);
       }
     }
 

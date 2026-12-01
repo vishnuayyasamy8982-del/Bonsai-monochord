@@ -323,6 +323,23 @@ export class Monochord {
     }
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Draw hazard warning crosshair directly on the threatened knot
+    if (outcome.type === 'KNOT' && outcome.knot) {
+      const kw = gridToWorld(outcome.knot.col, outcome.knot.row);
+      ctx.strokeStyle = 'rgba(255, 130, 125, 0.88)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(kw.x, kw.y, 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(kw.x - 6, kw.y - 6);
+      ctx.lineTo(kw.x + 6, kw.y + 6);
+      ctx.moveTo(kw.x + 6, kw.y - 6);
+      ctx.lineTo(kw.x - 6, kw.y + 6);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

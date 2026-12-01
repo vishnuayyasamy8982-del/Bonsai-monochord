@@ -550,10 +550,11 @@ export class Game {
       this._spawnGridParticles(knot.col, knot.row, '#e06c65', 18);
 
       const remaining = this.player.damageIntegrity();
-      this.ui.showToast(
-        `String struck a Branch Knot! Integrity: ${remaining}/${this.player.maxIntegrity}`,
-        'error'
-      );
+      const knotAdvice =
+        knot.kind === 'sprout'
+          ? `Overgrown Sprout choked the string! Integrity: ${remaining}/${this.player.maxIntegrity} (Press E or click to prune)`
+          : `Ancient Bark Knot tangled the string! Integrity: ${remaining}/${this.player.maxIntegrity}`;
+      this.ui.showToast(knotAdvice, 'error', 2800);
 
       if (remaining <= 0) {
         this._handleGameOver('Your vibrating string snapped after striking too many branch knots.');

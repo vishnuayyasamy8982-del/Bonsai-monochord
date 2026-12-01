@@ -121,3 +121,13 @@
 - [x] Added exact cross-multiplied comparison (`compareExactRatio`) and full outcome validator (`evaluateDivisionResult`) eliminating floating-point rounding false positives and cross-lane/non-bell false successes.
 - [x] Improved target ratio feedback: honest sightline color-coding (`jade` only on exact match vs. `amber` on wrong ratio), directional `TOO_LOW` / `TOO_HIGH` toast hints, `TargetBell` crimson mismatch badge flash, and `need X : Y` HUD clarity.
 - [x] Added `testStringDivisionAlgorithmPhase09` in `tests/verify.mjs` testing rational ratios, near-miss rejections, multi-bridge divisions, and lane/outcome validation.
+
+---
+
+## Phase 10: Branch Knot Obstacle System
+
+- [x] Upgraded `BranchKnot` visuals (`js/obstacles.js`): ironwood bark burl with radiating root spurs, concentric wood rings, and impact tremor shake; 3 distinct sprout growth stages (`dormant`, `growing`, `overgrown` hazard aura) + trim shockwave rings.
+- [x] Added stage-accurate collision radii (`getCollisionRadius`) and `movesUntilOvergrow()` countdown helper.
+- [x] Added visual warning indicators: pulsing pink-amber warning ring when `movesUntilOvergrow <= 2`, and crimson `✕` hazard target ring directly on any knot threatened by the active sightline (`js/monochord.js`).
+- [x] Differentiated string-knot failure feedback (`Ancient Bark Knot` vs `Overgrown Sprout` with prune shortcut hint) in `js/game.js`.
+- [x] Added `validateLevelDesign(cfg)` (`js/levels.js`) and `testBranchKnotObstaclesPhase10` (`tests/verify.mjs`) verifying zero object overlaps and sufficient Prune Shears across all growing sprouts.

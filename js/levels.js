@@ -188,3 +188,33 @@ export const LEVELS = [
 export function getLevelConfig(levelId) {
   return LEVELS.find((lvl) => lvl.id === Number(levelId)) || LEVELS[0];
 }
+
+/**
+ * Validates that a level's obstacles do not overlap key puzzle objects and that
+ * prunable sprouts never exceed available Prune Shears.
+ */
+export function validateLevelDesign(cfg) {
+  const occupied = new Set();
+  for (const m of cfg.monochords) occupied.add(`${m.anchorCol},${m.row}`);
+  for (const b of cfg.bridges) occupied.add(`${b.startCol},${b.row}`);
+  for (const bell of cfg.bells) occupied.add(`${bell.col},${bell.row}`);
+  for (const bmp of cfg.bumpers) occupied.add(`${bmp.col},${bmp.row}`);
+
+  let growingSprouts = 0;
+  for (const k of cfg.knots) {
+    if (occupied.has(`${k.col},${k.row}`)) {
+      return { valid: false, reason: `Knot ${k.id} overlaps key object at (${k.col},${k.row})` };
+    }
+    if (k.kind === 'sprout' && k.growEveryMoves > 0) {
+      growingSprouts += 1;
+    }
+  }
+
+  if (cfg.shears < growingSprouts) {
+    return {
+      valid: false,
+      reason: `Level ${cfg.id} has ${growingSprouts} growing sprouts but only ${cfg.shears} shears`,
+    };
+  }
+  return { valid: true };
+}

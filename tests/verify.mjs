@@ -19,7 +19,7 @@ import {
   GRID,
   gridToWorld,
 } from '../js/physics.js';
-import { LEVELS } from '../js/levels.js';
+import { LEVELS, validateLevelDesign } from '../js/levels.js';
 import { BumperWall, BranchKnot, TargetBell } from '../js/obstacles.js';
 import { PlayerState } from '../js/player.js';
 import { Monochord } from '../js/monochord.js';
@@ -563,6 +563,49 @@ function testStringDivisionAlgorithmPhase09() {
   assert.equal(validEval.ratio.text, '2 : 3');
 }
 
+function testBranchKnotObstaclesPhase10() {
+  // 1. Validate every level design: no overlaps & sufficient shears for all growing sprouts
+  for (const lvl of LEVELS) {
+    const res = validateLevelDesign(lvl);
+    assert.equal(res.valid, true, res.reason || 'Level invalid');
+  }
+
+  // 2. Stage-based collision radius and countdown helper
+  const bark = new BranchKnot({ id: 'b', col: 4, row: 5, kind: 'bark' });
+  assert.equal(bark.getCollisionRadius(), 19);
+  assert.equal(bark.canPrune(), false);
+  assert.equal(bark.movesUntilOvergrow(), Infinity);
+
+  const sprout = new BranchKnot({
+    id: 's',
+    col: 6,
+    row: 7,
+    kind: 'sprout',
+    initialStage: 1,
+    growEveryMoves: 4,
+  });
+  assert.equal(sprout.getCollisionRadius(), 14);
+  assert.equal(sprout.movesUntilOvergrow(), 4);
+  sprout.onPlayerMove();
+  sprout.onPlayerMove();
+  assert.equal(sprout.movesUntilOvergrow(), 2); // Urgent warning threshold
+  assert.equal(sprout.onPlayerMove(), false);
+  assert.equal(sprout.onPlayerMove(), true); // Overgrew to stage 2
+  assert.equal(sprout.getCollisionRadius(), 19);
+  assert.equal(sprout.isBlocking(), true);
+
+  // 3. Hit timer & prune timer decay cleanly
+  sprout.triggerHit();
+  assert.ok(sprout.hitTimer > 0);
+  assert.equal(sprout.prune(), true);
+  assert.equal(sprout.getCollisionRadius(), 9);
+  assert.equal(sprout.isBlocking(), false);
+  assert.ok(sprout.pruneTimer > 0);
+  for (let i = 0; i < 40; i++) sprout.update(1 / 60);
+  assert.equal(sprout.hitTimer, 0);
+  assert.equal(sprout.pruneTimer, 0);
+}
+
 testMathAndReflection();
 testLevel1Solvability();
 testLevel2SolvabilityAndGrowth();
@@ -572,4 +615,5 @@ testMonochordPhysicsAndMovementScenarios();
 testCollisionDetectionPhase07();
 testAngledBumperMechanicsPhase08();
 testStringDivisionAlgorithmPhase09();
+testBranchKnotObstaclesPhase10();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');
