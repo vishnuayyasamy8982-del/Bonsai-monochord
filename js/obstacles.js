@@ -333,9 +333,11 @@ export class TargetBell {
     this.row = config.row;
     this.targetA = config.targetA;
     this.targetB = config.targetB;
+    this.monochordId = config.monochordId || null;
     this.harmonized = false;
     this.pulsePhase = Math.random() * Math.PI * 2;
     this.flashTimer = 0;
+    this.lastFeedbackType = null;
   }
 
   get ratioText() {
@@ -344,11 +346,13 @@ export class TargetBell {
 
   markHarmonized() {
     this.harmonized = true;
+    this.lastFeedbackType = 'match';
     this.flashTimer = 1.0;
   }
 
   triggerMismatchFlash() {
-    this.flashTimer = 0.6;
+    this.lastFeedbackType = 'mismatch';
+    this.flashTimer = 0.75;
   }
 
   containsWorldPoint(wx, wy) {
@@ -416,10 +420,19 @@ export class TargetBell {
     ctx.arc(0, 12, 3.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Target ratio badge above bell
-    ctx.fillStyle = this.harmonized ? 'rgba(45, 106, 79, 0.95)' : 'rgba(15, 25, 19, 0.9)';
-    ctx.strokeStyle = this.harmonized ? '#95d5b2' : '#e9c46a';
-    ctx.lineWidth = 1.4;
+    // Target ratio badge above bell (flashes crimson on mismatch, jade on harmonized)
+    const isMismatchFlash = this.flashTimer > 0 && this.lastFeedbackType === 'mismatch';
+    ctx.fillStyle = this.harmonized
+      ? 'rgba(45, 106, 79, 0.95)'
+      : isMismatchFlash
+      ? 'rgba(130, 38, 38, 0.95)'
+      : 'rgba(15, 25, 19, 0.9)';
+    ctx.strokeStyle = this.harmonized
+      ? '#95d5b2'
+      : isMismatchFlash
+      ? '#ff9994'
+      : '#e9c46a';
+    ctx.lineWidth = isMismatchFlash ? 2 : 1.4;
     ctx.beginPath();
     ctx.roundRect(-24, -36, 48, 18, 6);
     ctx.fill();

@@ -141,6 +141,7 @@ export const LEVELS = [
     bells: [
       {
         id: 'bell1',
+        monochordId: 'm1',
         label: 'West Bell',
         col: 7,
         row: 5,
@@ -149,6 +150,7 @@ export const LEVELS = [
       },
       {
         id: 'bell2',
+        monochordId: 'm2',
         label: 'East Bell',
         col: 10,
         row: 3,

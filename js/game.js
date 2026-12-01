@@ -12,7 +12,7 @@ import {
   gridToWorld,
   isPointInsidePlayfield,
   buildCollisionLookup,
-  simplifyRatio,
+  evaluateDivisionResult,
   traceHarmonicPath,
 } from './physics.js';
 import { Monochord } from './monochord.js';
@@ -331,8 +331,12 @@ export class Game {
       bells: this.bells,
       lookup: ignoreSprouts ? null : this._getCollisionLookup(),
     });
-    const ratio = simplifyRatio(d1, trace.d2);
-    const result = { mono, d1, trace, ratio };
+    const evaluation = evaluateDivisionResult({
+      d1,
+      trace,
+      monochordId: mono.id,
+    });
+    const result = { mono, d1, trace, ratio: evaluation.ratio, evaluation };
 
     if (!ignoreSprouts) {
       this._sightlineCache.set(bridge.id, { col: bridge.col, result });
@@ -493,12 +497,17 @@ export class Game {
 
   _resolvePluckImpact(traceResult, d1, mono = null) {
     if (this.state !== GAME_STATES.PLAYING) return;
-    const { outcome, d2 } = traceResult;
-    const ratio = simplifyRatio(d1, d2);
+    const { outcome } = traceResult;
+    const evaluation = evaluateDivisionResult({
+      d1,
+      trace: traceResult,
+      monochordId: mono ? mono.id : null,
+    });
+    const ratio = evaluation.ratio;
 
     if (outcome.type === 'BELL') {
       const bell = outcome.bell;
-      if (ratio.a === bell.targetA && ratio.b === bell.targetB) {
+      if (evaluation.matched) {
         if (mono) mono.resonateBell(d1);
         if (!bell.harmonized) {
           bell.markHarmonized();
@@ -519,11 +528,18 @@ export class Game {
         }
       } else {
         bell.triggerMismatchFlash();
+        if (mono) mono.dampenVibration();
         this.audio.playKnotHit();
+        const hint =
+          evaluation.relation === 'TOO_LOW'
+            ? 'd₁/d₂ too low'
+            : evaluation.relation === 'TOO_HIGH'
+            ? 'd₁/d₂ too high'
+            : 'wrong lane';
         this.ui.showToast(
-          `Ratio ${ratio.text} reached ${bell.label}, but need ${bell.ratioText}!`,
+          `Ratio ${ratio.text} (${hint}) reached ${bell.label} — need ${bell.ratioText}!`,
           'error',
-          2800
+          3000
         );
       }
     } else if (outcome.type === 'KNOT') {
@@ -574,12 +590,11 @@ export class Game {
 
     const allReachable = unharmonized.every((bell) =>
       this.bridges.some((bridge) => {
-        const { trace, ratio } = this.computeSightline(bridge, { ignoreSprouts: true });
+        const { trace, evaluation } = this.computeSightline(bridge, { ignoreSprouts: true });
         const matches =
+          evaluation.matched &&
           trace.outcome.type === 'BELL' &&
-          trace.outcome.bell.id === bell.id &&
-          ratio.a === bell.targetA &&
-          ratio.b === bell.targetB;
+          trace.outcome.bell.id === bell.id;
         if (!matches) return false;
 
         for (const pt of trace.points) {
@@ -688,7 +703,7 @@ export class Game {
     if (!this.levelConfig || this.bridges.length === 0) return;
 
     const activeBridge = this.getActiveBridge();
-    const { ratio, trace } = this.computeSightline(activeBridge);
+    const { ratio, trace, evaluation } = this.computeSightline(activeBridge);
     let targetText = '';
     let harmonizedCount = 0;
     for (let i = 0; i < this.bells.length; i++) {
@@ -701,9 +716,10 @@ export class Game {
     let currentText = '—';
     let ratioMatches = false;
     if (trace.outcome.type === 'BELL') {
-      currentText = ratio.text;
-      ratioMatches =
-        ratio.a === trace.outcome.bell.targetA && ratio.b === trace.outcome.bell.targetB;
+      ratioMatches = evaluation.matched;
+      currentText = ratioMatches
+        ? ratio.text
+        : `${ratio.text} (need ${trace.outcome.bell.ratioText})`;
     } else if (trace.outcome.type === 'KNOT') {
       currentText = 'KNOT';
     } else {

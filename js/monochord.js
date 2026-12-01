@@ -221,9 +221,9 @@ export class Monochord {
       }
     }
 
-    // 3. Sightline preview (subtle dotted harmonic path)
+    // 3. Sightline preview (color-coded by exact ratio validation outcome)
     if (showSightline && sightlineTrace && sightlineTrace.points.length > 1) {
-      this._drawSightline(ctx, sightlineTrace);
+      this._drawSightline(ctx, sightlineTrace, bridge);
     }
 
     // 4. Physical standing-wave string between Anchor Peg and Bridge (active segment d1)
@@ -297,12 +297,20 @@ export class Monochord {
     ctx.restore();
   }
 
-  _drawSightline(ctx, trace) {
-    const { points, outcome } = trace;
+  _drawSightline(ctx, trace, bridge = null) {
+    const { points, outcome, d2 } = trace;
     ctx.save();
-    let stroke = 'rgba(233, 196, 106, 0.34)';
-    if (outcome.type === 'BELL') stroke = 'rgba(99, 185, 124, 0.55)';
-    if (outcome.type === 'KNOT') stroke = 'rgba(224, 108, 101, 0.45)';
+    let stroke = 'rgba(217, 197, 154, 0.34)';
+    if (outcome.type === 'BELL' && outcome.bell && bridge) {
+      const d1 = this.getLengthToBridge(bridge.col);
+      const exact =
+        d1 * outcome.bell.targetB === d2 * outcome.bell.targetA && d1 > 0 && d2 > 0;
+      stroke = exact ? 'rgba(99, 185, 124, 0.72)' : 'rgba(233, 196, 106, 0.72)';
+    } else if (outcome.type === 'BELL') {
+      stroke = 'rgba(233, 196, 106, 0.65)';
+    } else if (outcome.type === 'KNOT') {
+      stroke = 'rgba(224, 108, 101, 0.48)';
+    }
 
     ctx.strokeStyle = stroke;
     ctx.lineWidth = 2;

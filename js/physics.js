@@ -62,13 +62,148 @@ export function gcd(a, b) {
 }
 
 export function simplifyRatio(a, b) {
-  if (a <= 0 || b <= 0) {
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) {
     return { a, b, text: `${a} : ${b}` };
   }
-  const d = gcd(a, b);
-  const sa = a / d;
-  const sb = b / d;
+  // Exact integer scaling for finite rational inputs (up to 4 decimal places)
+  const scale = Number.isInteger(a) && Number.isInteger(b) ? 1 : 10000;
+  const ia = Math.round(a * scale);
+  const ib = Math.round(b * scale);
+  if (ia <= 0 || ib <= 0) {
+    return { a, b, text: `${a} : ${b}` };
+  }
+  const d = gcd(ia, ib);
+  const sa = ia / d;
+  const sb = ib / d;
   return { a: sa, b: sb, text: `${sa} : ${sb}` };
+}
+
+/**
+ * Simplifies N >= 2 string division segments (supporting multiple division points).
+ */
+export function divideStringSegments(segments) {
+  if (!Array.isArray(segments) || segments.length < 2) {
+    return { valid: false, segments: [], simplified: [], totalLength: 0, text: '—' };
+  }
+  let total = 0;
+  let allInts = true;
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i];
+    if (!Number.isFinite(s) || s <= 0) {
+      return { valid: false, segments: [...segments], simplified: [], totalLength: 0, text: 'INVALID' };
+    }
+    if (!Number.isInteger(s)) allInts = false;
+    total += s;
+  }
+
+  const scale = allInts ? 1 : 10000;
+  const scaled = segments.map((s) => Math.round(s * scale));
+  let divisor = scaled[0];
+  for (let i = 1; i < scaled.length; i++) {
+    divisor = gcd(divisor, scaled[i]);
+  }
+  const simplified = scaled.map((v) => v / (divisor || 1));
+  return {
+    valid: true,
+    segments: [...segments],
+    simplified,
+    totalLength: total,
+    text: simplified.join(' : '),
+  };
+}
+
+/**
+ * Computes ordered segment lengths when 1 or more movable bridges divide a monochord rail.
+ */
+export function computeBridgeDivisions(anchorCol, bridgeCols) {
+  if (!Array.isArray(bridgeCols) || bridgeCols.length === 0) return [];
+  const sorted = [...bridgeCols].sort(
+    (c1, c2) => Math.abs(c1 - anchorCol) - Math.abs(c2 - anchorCol)
+  );
+  const segments = [];
+  let prevDist = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const dist = Math.abs(sorted[i] - anchorCol);
+    segments.push(dist - prevDist);
+    prevDist = dist;
+  }
+  return segments;
+}
+
+/**
+ * Performs exact cross-multiplied comparison of (actualA : actualB) against (targetA : targetB),
+ * avoiding floating-point rounding false positives.
+ */
+export function compareExactRatio(actualA, actualB, targetA, targetB) {
+  if (
+    !Number.isFinite(actualA) ||
+    !Number.isFinite(actualB) ||
+    !Number.isFinite(targetA) ||
+    !Number.isFinite(targetB) ||
+    actualA <= 0 ||
+    actualB <= 0 ||
+    targetA <= 0 ||
+    targetB <= 0
+  ) {
+    return { exact: false, relation: 'INVALID', simplified: simplifyRatio(actualA, actualB) };
+  }
+
+  const simplified = simplifyRatio(actualA, actualB);
+  const targetSimplified = simplifyRatio(targetA, targetB);
+  const crossDiff = Math.round(actualA * 10000) * Math.round(targetB * 10000) -
+    Math.round(actualB * 10000) * Math.round(targetA * 10000);
+
+  const exact =
+    crossDiff === 0 &&
+    simplified.a === targetSimplified.a &&
+    simplified.b === targetSimplified.b;
+
+  const relation = exact ? 'EXACT' : crossDiff < 0 ? 'TOO_LOW' : 'TOO_HIGH';
+  return { exact, relation, simplified, targetSimplified };
+}
+
+/**
+ * Validates a string division outcome against a TargetBell, preventing false positives
+ * on non-bell outcomes, invalid segment lengths, or mismatched ratios.
+ */
+export function evaluateDivisionResult({ d1, trace, bell = null, monochordId = null }) {
+  if (!trace || !trace.outcome) {
+    return { valid: false, matched: false, relation: 'INVALID', ratio: simplifyRatio(d1, 0) };
+  }
+  const d2 = trace.d2;
+  const division = divideStringSegments([d1, d2]);
+  const ratio = simplifyRatio(d1, d2);
+
+  if (!division.valid || trace.outcome.type !== 'BELL' || !trace.outcome.bell) {
+    return {
+      valid: division.valid,
+      matched: false,
+      relation: trace.outcome.type,
+      ratio,
+      division,
+    };
+  }
+
+  const targetBell = bell || trace.outcome.bell;
+  if (targetBell.monochordId && monochordId && targetBell.monochordId !== monochordId) {
+    return {
+      valid: false,
+      matched: false,
+      relation: 'WRONG_LANE',
+      ratio,
+      division,
+    };
+  }
+
+  const cmp = compareExactRatio(d1, d2, targetBell.targetA, targetBell.targetB);
+  return {
+    valid: true,
+    matched: cmp.exact,
+    relation: cmp.relation,
+    ratio: cmp.simplified,
+    division,
+    bell: targetBell,
+  };
 }
 
 /**

@@ -111,3 +111,13 @@
 - [x] Added continuous 2D segment intersection (`intersectSegmentWithBumper`) and recorded incoming/outgoing rebound vectors (`inDirX`/`Y`, `outDirX`/`Y`) in `traceHarmonicPath`.
 - [x] Upgraded `BumperWall` visual feedback: smooth `renderAngle` rotation on toggle, directional recoil (`recoilX`/`Y`) along incoming hit normal, specular reflective edge glint, dual-ring acoustic shockwave, and dual-color rebound sparks (`#e9c46a` + `#95d5b2`).
 - [x] Added `testAngledBumperMechanicsPhase08` in `tests/verify.mjs` verifying multiple angles, oblique norm preservation, segment intersection anti-pass-through, smooth rotation, and recoil decay.
+
+---
+
+## Phase 09: String Division Algorithm
+
+- [x] Upgraded `simplifyRatio` with finite rational scaling (`10000` scale for decimals, exact integer `gcd`) and validation for non-positive/non-finite lengths.
+- [x] Added multi-division support (`divideStringSegments`, `computeBridgeDivisions`) supporting 2+ division points along a monochord rail.
+- [x] Added exact cross-multiplied comparison (`compareExactRatio`) and full outcome validator (`evaluateDivisionResult`) eliminating floating-point rounding false positives and cross-lane/non-bell false successes.
+- [x] Improved target ratio feedback: honest sightline color-coding (`jade` only on exact match vs. `amber` on wrong ratio), directional `TOO_LOW` / `TOO_HIGH` toast hints, `TargetBell` crimson mismatch badge flash, and `need X : Y` HUD clarity.
+- [x] Added `testStringDivisionAlgorithmPhase09` in `tests/verify.mjs` testing rational ratios, near-miss rejections, multi-bridge divisions, and lane/outcome validation.

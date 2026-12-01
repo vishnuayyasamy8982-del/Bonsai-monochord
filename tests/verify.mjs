@@ -12,6 +12,10 @@ import {
   getBumperAngleRad,
   reflectAcrossAngle,
   intersectSegmentWithBumper,
+  divideStringSegments,
+  computeBridgeDivisions,
+  compareExactRatio,
+  evaluateDivisionResult,
   GRID,
   gridToWorld,
 } from '../js/physics.js';
@@ -511,6 +515,54 @@ function testAngledBumperMechanicsPhase08() {
   );
 }
 
+function testStringDivisionAlgorithmPhase09() {
+  // 1. Numerical accuracy with rational/floating-point values (0.1 + 0.2 vs 0.6 => 1 : 2)
+  assert.deepEqual(simplifyRatio(0.1 + 0.2, 0.6), { a: 1, b: 2, text: '1 : 2' });
+  assert.deepEqual(simplifyRatio(12, 18), { a: 2, b: 3, text: '2 : 3' });
+
+  // 2. Exact ratio comparisons prevent floating-point false positives (333/1000 != 1/3)
+  const nearMiss = compareExactRatio(333, 1000, 1, 3);
+  assert.equal(nearMiss.exact, false);
+  assert.equal(nearMiss.relation, 'TOO_LOW');
+
+  const tooHigh = compareExactRatio(5, 8, 1, 2);
+  assert.equal(tooHigh.exact, false);
+  assert.equal(tooHigh.relation, 'TOO_HIGH');
+
+  const exactScaled = compareExactRatio(6, 9, 2, 3);
+  assert.equal(exactScaled.exact, true);
+  assert.equal(exactScaled.relation, 'EXACT');
+
+  assert.equal(compareExactRatio(0, 4, 1, 2).relation, 'INVALID');
+
+  // 3. Multiple division points along a monochord rail
+  const segs = computeBridgeDivisions(2, [16, 6, 12]); // sorted dists: 4, 10, 14 -> diffs: [4, 6, 4]
+  assert.deepEqual(segs, [4, 6, 4]);
+  const multiDiv = divideStringSegments(segs);
+  assert.equal(multiDiv.valid, true);
+  assert.deepEqual(multiDiv.simplified, [2, 3, 2]);
+  assert.equal(multiDiv.text, '2 : 3 : 2');
+  assert.equal(multiDiv.totalLength, 14);
+
+  // Invalid segment length rejected
+  assert.equal(divideStringSegments([4, 0, 2]).valid, false);
+
+  // 4. evaluateDivisionResult prevents false success on OOB, KNOT, wrong lane, or mismatch
+  const bell1 = new TargetBell({ id: 'bell1', monochordId: 'm1', col: 7, row: 5, targetA: 2, targetB: 3 });
+  const fakeOob = { d2: 6, outcome: { type: 'OOB' } };
+  assert.equal(evaluateDivisionResult({ d1: 4, trace: fakeOob, bell: bell1 }).matched, false);
+
+  const wrongLane = { d2: 6, outcome: { type: 'BELL', bell: bell1 } };
+  const wrongLaneEval = evaluateDivisionResult({ d1: 4, trace: wrongLane, monochordId: 'm2' });
+  assert.equal(wrongLaneEval.matched, false);
+  assert.equal(wrongLaneEval.relation, 'WRONG_LANE');
+
+  const validEval = evaluateDivisionResult({ d1: 4, trace: wrongLane, monochordId: 'm1' });
+  assert.equal(validEval.matched, true);
+  assert.equal(validEval.relation, 'EXACT');
+  assert.equal(validEval.ratio.text, '2 : 3');
+}
+
 testMathAndReflection();
 testLevel1Solvability();
 testLevel2SolvabilityAndGrowth();
@@ -519,4 +571,5 @@ testEngineConsistency();
 testMonochordPhysicsAndMovementScenarios();
 testCollisionDetectionPhase07();
 testAngledBumperMechanicsPhase08();
+testStringDivisionAlgorithmPhase09();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');
