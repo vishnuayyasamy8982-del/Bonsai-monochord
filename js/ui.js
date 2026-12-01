@@ -245,9 +245,11 @@ export class UIController {
 
   _getRecommendedLevelId() {
     const progress = loadProgress();
-    const l1Done = progress.levels[1]?.completed;
-    const l2Done = progress.levels[2]?.completed;
-    if (l1Done && !l2Done) return 2;
+    for (let i = 0; i < LEVELS.length; i++) {
+      if (!progress.levels[LEVELS[i].id]?.completed) {
+        return LEVELS[i].id;
+      }
+    }
     return 1;
   }
 
@@ -445,7 +447,10 @@ export class UIController {
   }
 
   showLevelComplete({ levelConfig, breakdown, stars, hasNextLevel }) {
-    document.getElementById('complete-title').textContent = `${levelConfig.name} Harmonized!`;
+    const titleEl = document.getElementById('complete-title');
+    titleEl.textContent = hasNextLevel
+      ? `${levelConfig.name} Harmonized!`
+      : `Grand Master Harmony Achieved!`;
     document.getElementById('complete-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
 
     const box = document.getElementById('complete-breakdown');

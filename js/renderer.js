@@ -223,11 +223,16 @@ export class TerraceRenderer {
     // Distant decorative bamboo stalks on outer margins
     this._drawBambooSilhouettes(ctx);
 
-    // 4. Flanking Miniature Bonsai Trees (rich layered branches & canopy)
-    this._drawBonsaiTreeDecor(ctx, 70, 598, 1);
-    if (theme.bonsaiStyle === 'twin-canopy') {
+    // 4. Flanking Miniature Bonsai / Bamboo Decor
+    if (theme.bonsaiStyle === 'bamboo-maze') {
+      this._drawBambooSilhouettes(ctx);
+      this._drawBonsaiTreeDecor(ctx, 70, 598, 1);
+      this._drawStoneLanternDecor(ctx, 1134, 575);
+    } else if (theme.bonsaiStyle === 'twin-canopy') {
+      this._drawBonsaiTreeDecor(ctx, 70, 598, 1);
       this._drawBonsaiTreeDecor(ctx, 1130, 598, -1);
     } else {
+      this._drawBonsaiTreeDecor(ctx, 70, 598, 1);
       this._drawStoneLanternDecor(ctx, 1134, 575);
     }
 

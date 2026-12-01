@@ -633,6 +633,93 @@ function testBranchKnotObstaclesPhase10() {
   assert.equal(sprout.pruneTimer, 0);
 }
 
+function testLevels3To5SolvabilityPhase13() {
+    assert(LEVELS.length === 5, `Expected 5 levels, got ${LEVELS.length}`);
+    for (const cfg of LEVELS) {
+        const validation = validateLevelDesign(cfg);
+        assert(validation.valid, `Level ${cfg.id} (${cfg.name}) failed validateLevelDesign: ${JSON.stringify(validation)}`);
+    }
+
+    // Level 3: Stone Courtyard (target 3:5)
+    const l3 = LEVELS.find(l => l.id === 3);
+    assert(l3 && l3.name === 'Stone Courtyard', 'Level 3 Stone Courtyard missing');
+    const l3Inst = instantiateLevel(l3);
+    l3Inst.bumpers.find(b => b.col === 11 && b.row === 5).toggle();
+    l3Inst.knots = l3Inst.knots.filter(k => !(k.col === 9 && k.row === 5));
+    const l3Trace = traceHarmonicPath({
+        startCol: 8,
+        startRow: l3.monochords[0].row,
+        dirX: 0,
+        dirY: -1,
+        bumpers: l3Inst.bumpers,
+        knots: l3Inst.knots,
+        bells: l3Inst.bells,
+    });
+    assert.equal(l3Trace.outcome.type, 'BELL', `Level 3 expected BELL, got ${l3Trace.outcome.type}`);
+    const l3d1 = Math.abs(8 - l3.monochords[0].anchorCol);
+    assert.equal(l3d1, 6);
+    assert.equal(l3Trace.d2, 10);
+    assert.equal(simplifyRatio(l3d1, l3Trace.d2).text, '3 : 5');
+
+    // Level 4: Bamboo Maze (targets 1:2 & 1:3)
+    const l4 = LEVELS.find(l => l.id === 4);
+    assert(l4 && l4.name === 'Bamboo Maze', 'Level 4 Bamboo Maze missing');
+    const l4Inst = instantiateLevel(l4);
+    l4Inst.bumpers.find(b => b.col === 6 && b.row === 6).toggle();
+    l4Inst.bumpers.find(b => b.col === 14 && b.row === 5).toggle();
+    const l4Trace1 = traceHarmonicPath({
+        startCol: 6,
+        startRow: l4.monochords[0].row,
+        dirX: 0,
+        dirY: -1,
+        bumpers: l4Inst.bumpers,
+        knots: l4Inst.knots,
+        bells: l4Inst.bells,
+    });
+    assert.equal(l4Trace1.outcome.type, 'BELL');
+    assert.equal(simplifyRatio(Math.abs(6 - l4.monochords[0].anchorCol), l4Trace1.d2).text, '1 : 2');
+    const l4Trace2 = traceHarmonicPath({
+        startCol: 14,
+        startRow: l4.monochords[1].row,
+        dirX: 0,
+        dirY: -1,
+        bumpers: l4Inst.bumpers,
+        knots: l4Inst.knots,
+        bells: l4Inst.bells,
+    });
+    assert.equal(l4Trace2.outcome.type, 'BELL');
+    assert.equal(simplifyRatio(Math.abs(14 - l4.monochords[1].anchorCol), l4Trace2.d2).text, '1 : 3');
+
+    // Level 5: Master Harmony (targets 3:5 & 2:5)
+    const l5 = LEVELS.find(l => l.id === 5);
+    assert(l5 && l5.name === 'Master Harmony', 'Level 5 Master Harmony missing');
+    const l5Inst = instantiateLevel(l5);
+    l5Inst.bumpers.find(b => b.col === 7 && b.row === 6).toggle();
+    l5Inst.bumpers.find(b => b.col === 14 && b.row === 4).toggle();
+    const l5Trace1 = traceHarmonicPath({
+        startCol: 7,
+        startRow: l5.monochords[0].row,
+        dirX: 0,
+        dirY: -1,
+        bumpers: l5Inst.bumpers,
+        knots: l5Inst.knots,
+        bells: l5Inst.bells,
+    });
+    assert.equal(l5Trace1.outcome.type, 'BELL');
+    assert.equal(simplifyRatio(Math.abs(7 - l5.monochords[0].anchorCol), l5Trace1.d2).text, '3 : 5');
+    const l5Trace2 = traceHarmonicPath({
+        startCol: 14,
+        startRow: l5.monochords[1].row,
+        dirX: 0,
+        dirY: -1,
+        bumpers: l5Inst.bumpers,
+        knots: l5Inst.knots,
+        bells: l5Inst.bells,
+    });
+    assert.equal(l5Trace2.outcome.type, 'BELL');
+    assert.equal(simplifyRatio(Math.abs(14 - l5.monochords[1].anchorCol), l5Trace2.d2).text, '2 : 5');
+}
+
 testMathAndReflection();
 testLevel1Solvability();
 testLevel2SolvabilityAndGrowth();
@@ -643,4 +730,5 @@ testCollisionDetectionPhase07();
 testAngledBumperMechanicsPhase08();
 testStringDivisionAlgorithmPhase09();
 testBranchKnotObstaclesPhase10();
+testLevels3To5SolvabilityPhase13();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');

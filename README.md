@@ -26,6 +26,15 @@ A calm, nature-inspired 2D HTML5 Canvas resource-management puzzle game set insi
 2. **Level 2 — Twin Lanterns (Dual-Target Challenge)**
    - Target Ratios: `2 : 3` (West Lane) & `3 : 4` (East Lane)
    - Split-lane monochords, rotatable bamboo bumper wall, move-driven overgrowing branch sprouts, and tighter `75s` timing.
+3. **Level 3 — Stone Courtyard (Intermediate)**
+   - Target Ratio: `3 : 5`
+   - Three-rebound path through stone and rotatable bamboo bumpers with bark and sprout knot hazards.
+4. **Level 4 — Bamboo Maze (Advanced)**
+   - Target Ratios: `1 : 2` (West Lane) & `1 : 3` (East Lane)
+   - Split-lane bamboo garden with multiple angled bumpers, dual rotatable walls, and precision rebound paths.
+5. **Level 5 — Master Harmony (Master)**
+   - Target Ratios: `3 : 5` (West Lane) & `2 : 5` (East Lane)
+   - Ultimate dual-target challenge with complex indirect rebounds, tighter timing, and the Grand Master Harmony finale.
 
 ---
 

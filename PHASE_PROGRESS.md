@@ -146,3 +146,11 @@
 
 - [x] Added on-canvas Level 1 guided visual callouts (`TerraceRenderer.drawLevel1Guide` in `js/renderer.js`): pulsing `col 6` target fret ring when sliding the bridge, and `d₂ = 8` rebound callout badge when aligned at `1 : 2`.
 - [x] Verified Level 1 guided tutorial (`GUIDE 1/3` → `GUIDE 2/3` → `GUIDE 3/3`), bridge movement, exact `1 : 2` ratio validation, indirect `/` bumper rebound, restart, and Level 2 compatibility.
+
+---
+
+## Phase 13: Expand Game to Five Playable Levels
+
+- [x] Added **Level 3: Stone Courtyard** (`3 : 5`), **Level 4: Bamboo Maze** (`1 : 2` & `1 : 3`), and **Level 5: Master Harmony** (`3 : 5` & `2 : 5`) in `js/levels.js`, preserving Levels 1 and 2 unchanged.
+- [x] Added bamboo-maze terrace rendering (`_drawBambooSilhouettes` in `js/renderer.js`) and updated `UIController._getRecommendedLevelId()` and `showLevelComplete()` in `js/ui.js` for 5-level progression and the `"Grand Master Harmony Achieved!"` finale.
+- [x] Added `testLevels3To5SolvabilityPhase13()` in `tests/verify.mjs` and verified all 5 levels in Node and live browser playthrough with 0 console errors.
