@@ -20,3 +20,17 @@
 - [x] **PHASE 18: UI/UX Improvements** — Polished responsive layouts, accessible dialog roles, button feedback, toast notifications, and compact-card spacing.
 - [x] **PHASE 19: Testing and Bug Fixing** — Fixed `-0` reflection bug, ran `tests/verify.mjs` (all passing), and completed full live browser QA across Level 1, Level 2, menus, pause, and restart with zero console errors.
 - [x] **PHASE 20: Final Delivery and GitHub** — Completed `README.md`, verified all files and tests, initialized Git, committed completed work, and checked remote configuration.
+
+---
+
+## Complete Gameplay Audit Log
+
+- **Audit Fixes Applied**:
+  1. Blocked bamboo bumper rotation and knot pruning mid-pulse so visuals and wave physics stay synchronized.
+  2. Added `_cancelActiveDrag()` on Pause, Restart, and Quit to Menu, and guarded keyboard movement while dragging.
+  3. Updated out-of-moves check to account for remaining `shearsLeft` when pruning a blocking sprout unblocks an aligned target bell.
+  4. Added `Escape` key handling to close Settings, Instructions, and Level Selection modals cleanly, and `R` shortcut on Level Complete.
+  5. Added `✓` indicator to harmonized target ratios in the HUD and aligned Time Bonus flooring (`Math.floor`) with the displayed HUD timer.
+- **Verification**:
+  - `node tests/verify.mjs`: All physics, ratio, Level 1, Level 2, overgrowth/pruning, and `PlayerState` resource tests passing after final edits.
+  - Live browser audit (`http://127.0.0.1:4175`): Verified Main Menu, `Escape` modal close, Level 1 knot collision -> String Integrity `3→2→1→0` -> Game Over -> Instant Restart (`R`), Prune Shears (`E`), mouse drag bridge movement, Level 1 completion, Level 2 Pause/Resume timer freeze, West & East lane harmonization with `Tab` & `F`, Level 2 completion, and `0` console errors. *(Time Bonus `Math.floor` consistency fix applied after the browser run, followed by `verify.mjs`.)*

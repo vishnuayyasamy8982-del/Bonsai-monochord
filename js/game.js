@@ -120,6 +120,7 @@ export class Game {
   }
 
   quitToMenu() {
+    this._cancelActiveDrag();
     this.state = GAME_STATES.MENU;
     this.ui.setHudVisible(false);
     this.ui.showScreen('menu');
@@ -128,12 +129,25 @@ export class Game {
 
   togglePause() {
     if (this.state === GAME_STATES.PLAYING) {
+      this._cancelActiveDrag();
       this.state = GAME_STATES.PAUSED;
       this.ui.showScreen('pause');
     } else if (this.state === GAME_STATES.PAUSED) {
       this.state = GAME_STATES.PLAYING;
       this.ui.showScreen('none');
     }
+  }
+
+  _cancelActiveDrag() {
+    if (this.dragBridge) {
+      this.dragBridge.cancelDrag();
+      this.dragBridge = null;
+      this.canvas.style.cursor = 'default';
+    }
+  }
+
+  _hasActivePulse() {
+    return this.monochords.some((m) => Boolean(m.activePulse));
   }
 
   _buildEntities(cfg) {
@@ -182,7 +196,7 @@ export class Game {
   }
 
   moveActiveBridgeBy(deltaCol) {
-    if (this.state !== GAME_STATES.PLAYING) return;
+    if (this.state !== GAME_STATES.PLAYING || this.dragBridge) return;
     const bridge = this.getActiveBridge();
     const mono = this.getMonochordForBridge(bridge);
     if (mono.activePulse) return;
@@ -231,7 +245,7 @@ export class Game {
   }
 
   flipNearestAdjustableBumper(targetBumper = null) {
-    if (this.state !== GAME_STATES.PLAYING) return;
+    if (this.state !== GAME_STATES.PLAYING || this._hasActivePulse()) return;
     const adjustables = this.bumpers.filter((b) => b.adjustable);
     if (adjustables.length === 0) return;
 
@@ -275,6 +289,7 @@ export class Game {
   }
 
   pruneKnot(knot) {
+    if (this._hasActivePulse()) return;
     if (!knot.canPrune()) {
       this.ui.showToast('Ancient bark knots cannot be pruned — rebound around them!', 'error');
       return;
@@ -373,26 +388,54 @@ export class Game {
   }
 
   _canAnyUnalignedBellWinWithoutMoves() {
-    // True only if every unharmonized bell is ALREADY matched by a bridge's current sightline
+    // Check if every unharmonized bell can match using current bridge/bumper positions
+    // (accounting for up to shearsLeft blocking sprouts that can be pruned for 0 moves).
     const unharmonized = this.bells.filter((b) => !b.harmonized);
-    return unharmonized.every((bell) =>
+    const blockingSproutsNeeded = new Set();
+
+    const allReachable = unharmonized.every((bell) =>
       this.bridges.some((bridge) => {
-        const { trace, ratio } = this.computeSightline(bridge);
-        return (
+        const mono = this.getMonochordForBridge(bridge);
+        const d1 = mono.getLengthToBridge(bridge.col);
+        // Trace ignoring prunable sprouts temporarily to see if pruning makes it solvable
+        const nonSproutKnots = this.knots.filter((k) => k.kind !== 'sprout');
+        const trace = traceHarmonicPath({
+          startCol: bridge.col,
+          startRow: bridge.row,
+          dirX: mono.launchDir.dx,
+          dirY: mono.launchDir.dy,
+          bumpers: this.bumpers,
+          knots: nonSproutKnots,
+          bells: this.bells,
+        });
+        const ratio = simplifyRatio(d1, trace.d2);
+        const matches =
           trace.outcome.type === 'BELL' &&
           trace.outcome.bell.id === bell.id &&
           ratio.a === bell.targetA &&
-          ratio.b === bell.targetB
-        );
+          ratio.b === bell.targetB;
+        if (!matches) return false;
+
+        // Count blocking sprouts along the winning path
+        for (const pt of trace.points) {
+          const sprout = this.knots.find(
+            (k) => k.col === pt.col && k.row === pt.row && k.kind === 'sprout' && k.isBlocking()
+          );
+          if (sprout) blockingSproutsNeeded.add(sprout.id);
+        }
+        return true;
       })
     );
+
+    return allReachable && blockingSproutsNeeded.size <= this.player.shearsLeft;
   }
 
   _handleLevelComplete() {
     this.state = GAME_STATES.LEVEL_COMPLETE;
     const movesBonus = this.player.movesLeft * 35;
     const shearsBonus = this.player.shearsLeft * 75;
-    const timeBonus = Math.ceil(this.timeRemaining) * 5;
+    const wholeSecondsLeft = Math.floor(Math.max(0, this.timeRemaining));
+    const timeBonus = wholeSecondsLeft * 5;
     const base = this.player.score;
     const total = base + movesBonus + shearsBonus + timeBonus;
     this.player.score = total;
@@ -417,7 +460,7 @@ export class Game {
         movesBonus,
         shearsLeft: this.player.shearsLeft,
         shearsBonus,
-        timeLeft: Math.ceil(this.timeRemaining),
+        timeLeft: wholeSecondsLeft,
         timeBonus,
         total,
       },
@@ -492,7 +535,9 @@ export class Game {
 
     const activeBridge = this.getActiveBridge();
     const { ratio, trace } = this.computeSightline(activeBridge);
-    const targetText = this.bells.map((b) => b.ratioText).join(' | ');
+    const targetText = this.bells
+      .map((b) => (b.harmonized ? `✓${b.ratioText}` : b.ratioText))
+      .join(' | ');
 
     let currentText = '—';
     let ratioMatches = false;
@@ -919,6 +964,19 @@ export class Game {
         return;
       }
 
+      if (e.key === 'Escape') {
+        if (this.ui.activeScreen === 'settings') {
+          e.preventDefault();
+          this.ui.showScreen(this.ui.returnScreenFromSettings);
+          return;
+        }
+        if (this.ui.activeScreen === 'instructions' || this.ui.activeScreen === 'levels') {
+          e.preventDefault();
+          this.ui.showScreen('menu');
+          return;
+        }
+      }
+
       if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
         if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
           e.preventDefault();
@@ -931,7 +989,8 @@ export class Game {
         if (
           this.state === GAME_STATES.PLAYING ||
           this.state === GAME_STATES.PAUSED ||
-          this.state === GAME_STATES.GAME_OVER
+          this.state === GAME_STATES.GAME_OVER ||
+          this.state === GAME_STATES.LEVEL_COMPLETE
         ) {
           e.preventDefault();
           this.restartLevel();

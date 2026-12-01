@@ -15,6 +15,7 @@ export class UIController {
     this.prefs = this._loadPrefs();
     this.toastTimer = null;
     this.returnScreenFromSettings = 'menu';
+    this.activeScreen = 'menu';
 
     this.screens = {
       menu: document.getElementById('screen-menu'),
@@ -206,6 +207,7 @@ export class UIController {
   }
 
   showScreen(name) {
+    this.activeScreen = name;
     Object.entries(this.screens).forEach(([key, el]) => {
       if (key === name) el.classList.add('active');
       else el.classList.remove('active');

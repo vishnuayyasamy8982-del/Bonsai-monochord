@@ -7,6 +7,7 @@ import {
 } from '../js/physics.js';
 import { LEVELS } from '../js/levels.js';
 import { BumperWall, BranchKnot, TargetBell } from '../js/obstacles.js';
+import { PlayerState } from '../js/player.js';
 
 function testMathAndReflection() {
   assert.equal(gcd(4, 8), 4);
@@ -170,7 +171,29 @@ function testLevel2SolvabilityAndGrowth() {
   assert.equal(unblockedWest.outcome.type, 'BELL');
 }
 
+function testResourceManagement() {
+  const player = new PlayerState();
+  player.resetForLevel(LEVELS[1]);
+  assert.equal(player.movesLeft, 22);
+  assert.equal(player.shearsLeft, 2);
+  assert.equal(player.integrity, 3);
+
+  assert.equal(player.spendMoves(3), true);
+  assert.equal(player.movesLeft, 19);
+  assert.equal(player.movesUsed, 3);
+  assert.equal(player.spendMoves(99), false);
+
+  assert.equal(player.spendShear(), true);
+  assert.equal(player.shearsLeft, 1);
+  assert.equal(player.score, 50);
+
+  assert.equal(player.damageIntegrity(), 2);
+  assert.equal(player.damageIntegrity(), 1);
+  assert.equal(player.damageIntegrity(), 0);
+}
+
 testMathAndReflection();
 testLevel1Solvability();
 testLevel2SolvabilityAndGrowth();
+testResourceManagement();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');
