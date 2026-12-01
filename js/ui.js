@@ -6,6 +6,7 @@
 
 import { LEVELS } from './levels.js';
 import { loadProgress } from './player.js';
+import { ACHIEVEMENTS } from './achievements.js';
 
 const PREFS_KEY = 'bonsai_monochord_prefs_v1';
 
@@ -26,6 +27,7 @@ export class UIController {
     this.screens = {
       menu: document.getElementById('screen-menu'),
       levels: document.getElementById('screen-levels'),
+      achievements: document.getElementById('screen-achievements'),
       instructions: document.getElementById('screen-instructions'),
       settings: document.getElementById('screen-settings'),
       pause: document.getElementById('screen-pause'),
@@ -78,6 +80,22 @@ export class UIController {
       clickSfx();
       this.renderLevelCards();
       this.showScreen('levels');
+    });
+    document.getElementById('btn-achievements').addEventListener('click', () => {
+      clickSfx();
+      this.renderAchievements();
+      this.showScreen('achievements');
+    });
+    document.getElementById('btn-achievements-back').addEventListener('click', () => {
+      clickSfx();
+      this.showScreen('menu');
+    });
+    document.getElementById('btn-achievements-return').addEventListener('click', () => {
+      clickSfx();
+      this.showScreen('menu');
+    });
+    document.getElementById('btn-achievement-close').addEventListener('click', () => {
+      document.getElementById('achievement-popup').classList.add('hidden');
     });
     document.getElementById('btn-instructions').addEventListener('click', () => {
       clickSfx();
@@ -265,7 +283,8 @@ export class UIController {
 
     const pill = document.getElementById('menu-progress-pill');
     if (pill) {
-      pill.textContent = `${completedCount} / ${LEVELS.length} Terraces • ${totalStars} ★`;
+      const achCount = Object.keys(progress.achievements || {}).length;
+      pill.textContent = `${completedCount} / ${LEVELS.length} Terraces • ${totalStars} ★ • ${achCount} / ${ACHIEVEMENTS.length} 🏆`;
     }
 
     const sub = document.getElementById('btn-play-sub');
@@ -417,6 +436,86 @@ export class UIController {
         </div>
       `;
     }
+  }
+
+  renderAchievements() {
+    const grid = document.getElementById('achievements-grid');
+    const summaryBar = document.getElementById('achievements-summary-bar');
+    const progress = loadProgress();
+    const unlockedMap = progress.achievements || {};
+    grid.innerHTML = '';
+
+    let unlockedCount = 0;
+    let totalStars = 0;
+    LEVELS.forEach((lvl) => {
+      totalStars += progress.levels[lvl.id]?.stars || 0;
+    });
+
+    ACHIEVEMENTS.forEach((ach, idx) => {
+      const isUnlocked = Boolean(unlockedMap[ach.id]);
+      if (isUnlocked) unlockedCount += 1;
+
+      const card = document.createElement('div');
+      card.className = `achievement-card ${isUnlocked ? 'is-unlocked' : 'is-locked'}`;
+      card.style.animationDelay = `${idx * 45}ms`;
+      card.innerHTML = `
+        <div class="achievement-icon-wrap">${isUnlocked ? ach.icon : '🔒'}</div>
+        <div class="achievement-card-body">
+          <div class="achievement-card-head">
+            <h3>${ach.name}</h3>
+            <span class="meta-chip ${isUnlocked ? 'chip-done' : 'chip-locked'}">${isUnlocked ? '✓ Unlocked' : 'Locked'}</span>
+          </div>
+          <p>${ach.description}</p>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    const pct = Math.round((unlockedCount / ACHIEVEMENTS.length) * 100);
+    if (summaryBar) {
+      summaryBar.innerHTML = `
+        <div class="summary-metrics">
+          <span>Achievements: <strong>${unlockedCount} / ${ACHIEVEMENTS.length} 🏆</strong></span>
+          <span>Total Stars: <strong>${totalStars} / ${LEVELS.length * 3} ★</strong></span>
+          <span>Completion: <strong>${pct}%</strong></span>
+        </div>
+        <div class="levels-progress-track" aria-label="Achievement Progress ${pct}%">
+          <div class="levels-progress-fill" style="width: ${pct}%"></div>
+        </div>
+      `;
+    }
+  }
+
+  showAchievementPopup(newlyUnlocked) {
+    if (!newlyUnlocked || newlyUnlocked.length === 0) return;
+    const popup = document.getElementById('achievement-popup');
+    const iconEl = document.getElementById('achievement-popup-icon');
+    const nameEl = document.getElementById('achievement-popup-name');
+    const descEl = document.getElementById('achievement-popup-desc');
+    const particlesEl = document.getElementById('achievement-popup-particles');
+
+    const first = newlyUnlocked[0];
+    const extraCount = newlyUnlocked.length - 1;
+    iconEl.textContent = first.icon;
+    nameEl.textContent = extraCount > 0 ? `${first.name} (+${extraCount} more)` : first.name;
+    descEl.textContent = first.description;
+
+    if (particlesEl) {
+      particlesEl.innerHTML = '';
+      for (let i = 0; i < 10; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'ach-particle';
+        dot.style.left = `${10 + i * 8}%`;
+        dot.style.animationDelay = `${i * 40}ms`;
+        particlesEl.appendChild(dot);
+      }
+    }
+
+    popup.classList.remove('hidden');
+    clearTimeout(this._achPopupTimer);
+    this._achPopupTimer = setTimeout(() => {
+      popup.classList.add('hidden');
+    }, 5500);
   }
 
   updateHud({

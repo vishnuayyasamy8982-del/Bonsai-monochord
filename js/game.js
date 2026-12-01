@@ -19,7 +19,8 @@ import { Monochord } from './monochord.js';
 import { Bridge } from './bridge.js';
 import { BumperWall, BranchKnot, TargetBell } from './obstacles.js';
 import { LEVELS, getLevelConfig } from './levels.js';
-import { PlayerState, saveLevelCompletion } from './player.js';
+import { PlayerState, saveLevelCompletion, loadProgress, saveAchievements } from './player.js';
+import { evaluateAchievements } from './achievements.js';
 import { AudioEngine } from './audio.js';
 import { UIController } from './ui.js';
 import { TerraceRenderer } from './renderer.js';
@@ -656,6 +657,17 @@ export class Game {
         : 1;
 
     saveLevelCompletion(this.levelConfig.id, total, stars);
+    const timeTaken = Math.max(0, this.levelConfig.timeLimit - wholeSecondsLeft);
+    const { newlyUnlocked, allUnlocked } = evaluateAchievements({
+      levelId: this.levelConfig.id,
+      stars,
+      timeTaken,
+      timeLimit: this.levelConfig.timeLimit,
+      progress: loadProgress(),
+    });
+    if (newlyUnlocked.length > 0) {
+      saveAchievements(allUnlocked);
+    }
     this._syncHud();
 
     const hasNextLevel = this.levelConfig.id < LEVELS.length;
@@ -673,7 +685,11 @@ export class Game {
       },
       stars,
       hasNextLevel,
+      newlyUnlocked,
     });
+    if (newlyUnlocked.length > 0) {
+      this.ui.showAchievementPopup(newlyUnlocked);
+    }
   }
 
   _handleGameOver(reason) {

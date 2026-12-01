@@ -163,3 +163,12 @@
 - [x] Implemented sequential level unlocking (`_isLevelUnlocked` in `js/ui.js`) preserving existing saved progress while locking unreached levels (`🔒 Locked`).
 - [x] Added an overall progress summary bar with completed count, total stars earned, progress percentage, combined best score, and a visual gradient progress bar (`.levels-progress-track` / `.levels-progress-fill`).
 - [x] Verified desktop (`1280x800`) and mobile (`375x812`) responsiveness with 0 horizontal overflow and 0 JavaScript console errors.
+
+---
+
+## Phase 15: Achievement and Reward System
+
+- [x] Created `js/achievements.js` defining all 8 achievements (`First Steps`, `Growing Harmony`, `Branch Master`, `Bamboo Expert`, `Master Gardener`, `Perfect Player`, `Five-Star Journey`, `Speed Master`) and `evaluateAchievements()` with duplicate-reward prevention.
+- [x] Updated `js/player.js` (`loadProgress`, `saveAchievements`) and `js/game.js` (`_handleLevelComplete`) to persist unlocked achievements alongside existing level stars and scores.
+- [x] Added the Achievement Collection screen (`#screen-achievements`), Title Screen `Achievements` button, and animated Achievement Unlock Popup (`#achievement-popup`) with golden particle effects in `index.html`, `js/ui.js`, and `css/style.css`.
+- [x] Verified all 8 achievement conditions in `tests/verify.mjs` (`testAchievementsPhase15`) and live browser playthrough (unlock popup, collection screen, persistence after reload, 0 console errors).

@@ -81,9 +81,29 @@ export class PlayerState {
 export function loadProgress() {
   try {
     const raw = localStorage.getItem(PROGRESS_KEY);
-    return raw ? JSON.parse(raw) : { levels: {} };
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object') {
+      return { levels: {}, achievements: {} };
+    }
+    return {
+      levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
+      achievements:
+        parsed.achievements && typeof parsed.achievements === 'object'
+          ? parsed.achievements
+          : {},
+    };
   } catch {
-    return { levels: {} };
+    return { levels: {}, achievements: {} };
+  }
+}
+
+export function saveAchievements(achievementsMap) {
+  const data = loadProgress();
+  data.achievements = { ...data.achievements, ...(achievementsMap || {}) };
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage issues
   }
 }
 

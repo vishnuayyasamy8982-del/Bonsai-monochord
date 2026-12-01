@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bonsai Monochord — G1475</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg" />
-  <link rel="stylesheet" href="css/style.css?v=14" />
+  <link rel="stylesheet" href="css/style.css?v=15" />
 </head>
 <body>
   <div id="app">
@@ -154,6 +154,10 @@
                 <span>Level Selection</span>
                 <span class="btn-arrow">◈</span>
               </button>
+              <button id="btn-achievements" class="menu-btn">
+                <span>Achievements</span>
+                <span class="btn-arrow">🏆</span>
+              </button>
               <button id="btn-instructions" class="menu-btn">
                 <span>How to Play</span>
                 <span class="btn-arrow">?</span>
@@ -209,6 +213,38 @@
           </div>
         </div>
       </section>
+
+      <!-- OVERLAY: Achievement Collection -->
+      <section id="screen-achievements" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Achievements">
+        <div class="panel modal-card wide-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">GARDEN TROPHIES</span>
+              <h2>Achievements &amp; Rewards</h2>
+            </div>
+            <button id="btn-achievements-back" class="close-btn" aria-label="Back to Menu">✕</button>
+          </div>
+          <div id="achievements-summary-bar" class="levels-summary-bar"></div>
+          <div id="achievements-grid" class="achievements-grid">
+            <!-- Populated dynamically by ui.js -->
+          </div>
+          <div class="modal-footer">
+            <button id="btn-achievements-return" class="menu-btn compact">← Back to Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Achievement Unlock Popup -->
+      <div id="achievement-popup" class="achievement-popup hidden" role="status" aria-live="polite">
+        <div id="achievement-popup-particles" class="achievement-particles" aria-hidden="true"></div>
+        <div class="achievement-popup-icon" id="achievement-popup-icon">🏆</div>
+        <div class="achievement-popup-body">
+          <span class="achievement-popup-eyebrow">ACHIEVEMENT UNLOCKED</span>
+          <strong id="achievement-popup-name">First Steps</strong>
+          <p id="achievement-popup-desc">Complete Level 1: Morning Terrace.</p>
+        </div>
+        <button id="btn-achievement-close" class="close-btn" aria-label="Close Achievement Popup">✕</button>
+      </div>
 
       <!-- OVERLAY: Instructions / How to Play -->
       <section id="screen-instructions" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Instructions">

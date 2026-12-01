@@ -20,6 +20,7 @@ import {
   gridToWorld,
 } from '../js/physics.js';
 import { LEVELS, validateLevelDesign } from '../js/levels.js';
+import { ACHIEVEMENTS, evaluateAchievements } from '../js/achievements.js';
 import { BumperWall, BranchKnot, TargetBell } from '../js/obstacles.js';
 import { PlayerState } from '../js/player.js';
 import { Monochord } from '../js/monochord.js';
@@ -730,5 +731,35 @@ testCollisionDetectionPhase07();
 testAngledBumperMechanicsPhase08();
 testStringDivisionAlgorithmPhase09();
 testBranchKnotObstaclesPhase10();
+function testAchievementsPhase15() {
+    assert.equal(ACHIEVEMENTS.length, 8, 'Expected 8 achievements');
+    let progress = { levels: {}, achievements: {} };
+
+    // Complete Level 1 quickly with 3 stars -> first_steps, perfect_player, speed_master
+    const res1 = evaluateAchievements({ levelId: 1, stars: 3, timeTaken: 20, timeLimit: 120, progress });
+    const ids1 = res1.newlyUnlocked.map(a => a.id);
+    assert(ids1.includes('first_steps'), 'Expected first_steps');
+    assert(ids1.includes('perfect_player'), 'Expected perfect_player');
+    assert(ids1.includes('speed_master'), 'Expected speed_master');
+
+    // Re-evaluating same Level 1 should not duplicate rewards
+    progress = { levels: { 1: { completed: true, stars: 3, bestScore: 1500 } }, achievements: res1.allUnlocked };
+    const res1Dup = evaluateAchievements({ levelId: 1, stars: 3, timeTaken: 20, timeLimit: 120, progress });
+    assert.equal(res1Dup.newlyUnlocked.length, 0, 'Duplicate achievement reward should not be granted');
+
+    // Complete Levels 2..5 -> growing_harmony, branch_master, bamboo_expert, master_gardener, five_star_journey
+    progress.levels[2] = { completed: true, stars: 2, bestScore: 1200 };
+    progress.levels[3] = { completed: true, stars: 2, bestScore: 1200 };
+    progress.levels[4] = { completed: true, stars: 2, bestScore: 1200 };
+    const res5 = evaluateAchievements({ levelId: 5, stars: 2, timeTaken: 60, timeLimit: 90, progress });
+    const ids5 = res5.newlyUnlocked.map(a => a.id);
+    assert(ids5.includes('growing_harmony'), 'Expected growing_harmony');
+    assert(ids5.includes('branch_master'), 'Expected branch_master');
+    assert(ids5.includes('bamboo_expert'), 'Expected bamboo_expert');
+    assert(ids5.includes('master_gardener'), 'Expected master_gardener');
+    assert(ids5.includes('five_star_journey'), 'Expected five_star_journey');
+}
+
 testLevels3To5SolvabilityPhase13();
+testAchievementsPhase15();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');
