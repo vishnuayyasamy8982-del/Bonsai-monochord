@@ -79,6 +79,7 @@ export class Game {
     this.dragBridge = null;
     this.elapsed = 0;
     this.lastFrameTime = 0;
+    this._lastKeyMoveTime = 0;
     this._accumulator = 0;
     this._rafId = null;
     this._running = false;
@@ -341,11 +342,16 @@ export class Game {
     const mono = this.getMonochordForBridge(bridge);
     if (mono.activePulse) return;
 
-    const targetCol = clamp(bridge.col + deltaCol, bridge.minCol, bridge.maxCol);
+    const bounds = bridge.getValidBounds(this.bridges);
+    const targetCol = clamp(bridge.col + deltaCol, bounds.min, bounds.max);
     const cost = Math.abs(targetCol - bridge.col);
-    if (cost === 0) return;
+    if (cost === 0) {
+      bridge.triggerBoundaryBump(deltaCol);
+      return;
+    }
 
     if (!this.player.canAffordMove(cost)) {
+      bridge.triggerBoundaryBump(deltaCol);
       this.ui.showToast('No Pruning Moves left! Pluck or Restart (R).', 'error');
       return;
     }
@@ -781,6 +787,7 @@ export class Game {
   _bindCanvasEvents() {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.state !== GAME_STATES.PLAYING) return;
+      if (e.button !== undefined && e.button !== 0) return;
       this.audio.unlock();
       const { x, y } = this._canvasCoords(e);
 
@@ -804,7 +811,7 @@ export class Game {
 
         this.player.activeBridgeIndex = bridgeIdx;
         this.dragBridge = bridge;
-        bridge.startDrag();
+        bridge.startDrag(x);
         this.canvas.setPointerCapture(e.pointerId);
         this._syncHud();
         return;
@@ -834,7 +841,7 @@ export class Game {
 
       if (this.dragBridge) {
         const prevCol = this.dragBridge.col;
-        this.dragBridge.updateDrag(x, this.player.movesLeft);
+        this.dragBridge.updateDrag(x, this.player.movesLeft, this.bridges);
         if (this.dragBridge.col !== prevCol) {
           const mono = this.getMonochordForBridge(this.dragBridge);
           mono.triggerSympatheticVibration(mono.getLengthToBridge(this.dragBridge.col), 1.8);
@@ -883,7 +890,10 @@ export class Game {
 
   _bindKeyboardEvents() {
     window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
       if (e.key === 'm' || e.key === 'M') {
+        if (e.repeat) return;
         const muted = this.audio.toggleMute();
         this.ui.updateMuteButton(muted);
         return;
@@ -903,6 +913,7 @@ export class Game {
       }
 
       if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+        if (e.repeat) return;
         if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED) {
           e.preventDefault();
           this.togglePause();
@@ -911,6 +922,7 @@ export class Game {
       }
 
       if (e.key === 'r' || e.key === 'R') {
+        if (e.repeat) return;
         if (
           this.state === GAME_STATES.PLAYING ||
           this.state === GAME_STATES.PAUSED ||
@@ -925,43 +937,58 @@ export class Game {
 
       if (this.state !== GAME_STATES.PLAYING) return;
 
+      const now = performance.now();
+      const canStepRepeat = !e.repeat || now - this._lastKeyMoveTime >= 150;
+
       switch (e.key) {
         case 'ArrowLeft':
         case 'a':
         case 'A':
           e.preventDefault();
-          this.moveActiveBridgeBy(-1);
+          if (canStepRepeat) {
+            this._lastKeyMoveTime = now;
+            this.moveActiveBridgeBy(-1);
+          }
           break;
         case 'ArrowRight':
         case 'd':
         case 'D':
           e.preventDefault();
-          this.moveActiveBridgeBy(1);
+          if (canStepRepeat) {
+            this._lastKeyMoveTime = now;
+            this.moveActiveBridgeBy(1);
+          }
           break;
+        case 'ArrowUp':
+        case 'ArrowDown':
+        case 'w':
+        case 'W':
+        case 's':
+        case 'S':
         case 'Tab':
           e.preventDefault();
-          this.switchActiveBridge();
+          if (!e.repeat) this.switchActiveBridge();
           break;
         case '1':
-          this.switchActiveBridge(0);
+          if (!e.repeat) this.switchActiveBridge(0);
           break;
         case '2':
-          this.switchActiveBridge(1);
+          if (!e.repeat) this.switchActiveBridge(1);
           break;
         case ' ':
         case 'Enter':
           e.preventDefault();
-          this.pluckActiveString();
+          if (!e.repeat) this.pluckActiveString();
           break;
         case 'f':
         case 'F':
           e.preventDefault();
-          this.flipNearestAdjustableBumper();
+          if (!e.repeat) this.flipNearestAdjustableBumper();
           break;
         case 'e':
         case 'E':
           e.preventDefault();
-          this.togglePruneMode();
+          if (!e.repeat) this.togglePruneMode();
           break;
       }
     });

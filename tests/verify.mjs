@@ -270,7 +270,7 @@ function testMonochordPhysicsAndMovementScenarios() {
   });
   assert.equal(loopTrace.outcome.type, 'LOOP');
 
-  // 3. Bridge drag capped by maxAffordableStep and cancelDrag restoration
+  // 3. Bridge drag capped by maxAffordableStep, deadzone, grab offset, and cancelDrag
   const bridge = new Bridge({
     id: 'b_test',
     monochordId: 'm1',
@@ -279,23 +279,43 @@ function testMonochordPhysicsAndMovementScenarios() {
     minCol: 3,
     maxCol: 14,
   });
-  bridge.startDrag();
-  const farRightWorldX = gridToWorld(12, 8).x;
+  const startCenter = gridToWorld(4, 8).x;
+  bridge.startDrag(startCenter + 12); // grabbed off-center by +12px
+  bridge.updateDrag(startCenter + 15, 5); // 3px move < 6px deadzone => ignored
+  assert.equal(bridge.col, 4);
+
+  const farRightWorldX = gridToWorld(12, 8).x + 12;
   bridge.updateDrag(farRightWorldX, 3); // budget = 3 => max col is 4 + 3 = 7
   assert.equal(bridge.col, 7);
   bridge.cancelDrag();
   assert.equal(bridge.col, 4);
 
   // Drag within budget and commit
-  bridge.startDrag();
+  bridge.startDrag(startCenter);
   bridge.updateDrag(gridToWorld(6, 8).x, 5);
   assert.equal(bridge.endDrag(), 2);
   assert.equal(bridge.col, 6);
 
-  // Settle velocity returns to 0 after reaching target
+  // Shared-rail collision bounds prevent crossing sibling bridge
+  const sibling = new Bridge({
+    id: 'b_sibling',
+    monochordId: 'm1',
+    startCol: 9,
+    row: 8,
+    minCol: 3,
+    maxCol: 14,
+  });
+  const bounds = bridge.getValidBounds([bridge, sibling], 10);
+  assert.equal(bounds.min, 3);
+  assert.equal(bounds.max, 8);
+
+  // Boundary bump decays smoothly and settle velocity returns to 0
+  bridge.triggerBoundaryBump(1);
+  assert.ok(bridge.bumpOffset > 0);
   for (let i = 0; i < 60; i++) bridge.update(1 / 60);
   assert.equal(bridge.renderCol, 6);
   assert.equal(bridge.velocity, 0);
+  assert.equal(bridge.bumpOffset, 0);
 
   // 4. String interactions: sympathetic vibration, pulse kinematics, damping, bell resonance
   const mono = new Monochord(LEVELS[0].monochords[0]);

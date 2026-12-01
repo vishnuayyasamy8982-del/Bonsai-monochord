@@ -83,3 +83,12 @@
 - [x] Added `Bridge` velocity tracking (`velocity`) with clean settle threshold and generalized slack-tail orientation across any anchor/bridge layout.
 - [x] Improved string-object interactions: sympathetic micro-vibrations on bridge slide/drag, string damping (`dampenVibration`) on branch knot collisions, and harmonic sustain (`resonateBell`) on bell completion.
 - [x] Added `testMonochordPhysicsAndMovementScenarios` in `tests/verify.mjs` covering standing-wave nodes, loop/zero-dir guards, drag budget caps, cancel restoration, bridge velocity settle, and pulse kinematics.
+
+---
+
+## Phase 06: Movable Bridge System
+
+- [x] Improved mouse dragging (`js/bridge.js`, `js/game.js`): relative `dragGrabOffsetX` prevents off-center grab snaps, `6px` drag deadzone prevents micro-jitter moves when selecting, primary-button guard ignores right/middle clicks, and ghost start ring + `(-cost)` badge preview drag range.
+- [x] Improved keyboard movement (`js/game.js`): throttled key-repeat (`150ms`), ignored modifier combos (`Ctrl`/`Meta`/`Alt`), disabled repeat triggers on action keys (`Space`/`Tab`/`F`/`E`/`P`/`R`), and added `ArrowUp`/`ArrowDown`/`W`/`S` lane switching.
+- [x] Enforced strict movement & collision boundaries (`Bridge.getValidBounds`) preventing bridges from leaving `minCol..maxCol`, exceeding `movesLeft`, or crossing sibling bridges on shared rails, with tactile boundary bump feedback (`triggerBoundaryBump`).
+- [x] Enhanced active selection feedback with pulsing gold aura, directional chevrons (`‹` / `›` dimmed at boundaries), and smooth vertical lift animation (`lift`).
