@@ -8,6 +8,8 @@ import {
 import { LEVELS } from '../js/levels.js';
 import { BumperWall, BranchKnot, TargetBell } from '../js/obstacles.js';
 import { PlayerState } from '../js/player.js';
+import { Monochord } from '../js/monochord.js';
+import { Bridge } from '../js/bridge.js';
 
 function testMathAndReflection() {
   assert.equal(gcd(4, 8), 4);
@@ -192,8 +194,53 @@ function testResourceManagement() {
   assert.equal(player.damageIntegrity(), 0);
 }
 
+function testEngineConsistency() {
+  // Verify Bridge exponential smoothing converges identically at 60Hz vs 120Hz
+  const b60 = new Bridge({ id: 'b60', monochordId: 'm1', startCol: 2, row: 8, minCol: 2, maxCol: 10 });
+  const b120 = new Bridge({ id: 'b120', monochordId: 'm1', startCol: 2, row: 8, minCol: 2, maxCol: 10 });
+  b60.col = 8;
+  b120.col = 8;
+
+  for (let i = 0; i < 15; i++) b60.update(1 / 60);
+  for (let i = 0; i < 30; i++) b120.update(1 / 120);
+  assert.ok(Math.abs(b60.renderCol - b120.renderCol) < 1e-6);
+
+  // Verify Monochord pulse steps deterministically & triggers bounce callbacks in order
+  const cfg = LEVELS[0];
+  const mono = new Monochord(cfg.monochords[0]);
+  const bumpers = cfg.bumpers.map((b) => new BumperWall(b));
+  const knots = cfg.knots.map((k) => new BranchKnot(k));
+  const bells = cfg.bells.map((b) => new TargetBell(b));
+  const trace = traceHarmonicPath({
+    startCol: 6,
+    startRow: 8,
+    dirX: 0,
+    dirY: -1,
+    bumpers,
+    knots,
+    bells,
+  });
+
+  let bounces = 0;
+  let completed = false;
+  mono.triggerPluck(trace, 4, () => {
+    completed = true;
+  });
+  for (let i = 0; i < 60; i++) {
+    mono.update(1 / 60, {
+      onBounce: () => {
+        bounces += 1;
+      },
+    });
+  }
+  assert.equal(bounces, 1);
+  assert.equal(completed, true);
+  assert.equal(mono.activePulse, null);
+}
+
 testMathAndReflection();
 testLevel1Solvability();
 testLevel2SolvabilityAndGrowth();
 testResourceManagement();
+testEngineConsistency();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');

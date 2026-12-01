@@ -1,18 +1,43 @@
 /**
  * renderer.js
- * Handles bonsai terrace environment rendering, grid guides, floating blossom petals,
- * particle bursts, and HiDPI canvas backing-store synchronization.
+ * High-performance Canvas 2D renderer for Bonsai Monochord:
+ * - HiDPI backing-store scaling (dpr capped at 2)
+ * - Offscreen static backdrop cache (sky, mountains, bonsai trees, mossy deck, grid guides)
+ * - Pre-allocated particle object pool (zero GC allocation during gameplay bursts)
  */
 
 import { CANVAS_W, CANVAS_H, GRID, gridToWorld } from './physics.js';
+
+const MAX_PARTICLES = 180;
 
 export class TerraceRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.dpr = 1;
-    this.particles = [];
+
+    // Pre-allocated particle pool
+    this.particlePool = Array.from({ length: MAX_PARTICLES }, () => ({
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      color: '#ffffff',
+      life: 0,
+      maxLife: 0.8,
+      size: 3,
+    }));
+    this.activeParticles = 0;
+
     this.petals = this._createPetals(22);
+
+    // Offscreen static backdrop cache
+    this._backdropCanvas =
+      typeof document !== 'undefined' ? document.createElement('canvas') : null;
+    this._backdropCtx = this._backdropCanvas ? this._backdropCanvas.getContext('2d') : null;
+    this._cachedLevelId = null;
+    this._cachedDpr = 0;
+
     this.syncResolution();
   }
 
@@ -24,33 +49,36 @@ export class TerraceRenderer {
       this.dpr = nextDpr;
       this.canvas.width = targetW;
       this.canvas.height = targetH;
+      this._cachedLevelId = null; // Invalidate backdrop cache on DPR change
     }
   }
 
   resetParticles() {
-    this.particles = [];
+    this.activeParticles = 0;
   }
 
   spawnParticles(x, y, color, count) {
     for (let i = 0; i < count; i++) {
+      if (this.activeParticles >= MAX_PARTICLES) break;
+      const pt = this.particlePool[this.activeParticles++];
       const ang = Math.random() * Math.PI * 2;
       const spd = 45 + Math.random() * 130;
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 35,
-        color,
-        life: 0.45 + Math.random() * 0.35,
-        maxLife: 0.8,
-        size: 2.5 + Math.random() * 3,
-      });
+      pt.x = x;
+      pt.y = y;
+      pt.vx = Math.cos(ang) * spd;
+      pt.vy = Math.sin(ang) * spd - 35;
+      pt.color = color;
+      pt.life = 0.45 + Math.random() * 0.35;
+      pt.maxLife = 0.8;
+      pt.size = 2.5 + Math.random() * 3;
     }
   }
 
   updateAmbience(dt, reducedMotion) {
     const motionScale = reducedMotion ? 0.25 : 1;
-    for (const p of this.petals) {
+    const petals = this.petals;
+    for (let i = 0; i < petals.length; i++) {
+      const p = petals[i];
       p.x += p.vx * dt * motionScale;
       p.y += p.vy * dt * motionScale;
       p.rot += p.vRot * dt * motionScale;
@@ -61,13 +89,24 @@ export class TerraceRenderer {
       if (p.x > CANVAS_W + 20) p.x = -15;
     }
 
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const pt = this.particles[i];
+    // Swap-remove expired particles in O(1) without array splice allocations
+    let i = 0;
+    while (i < this.activeParticles) {
+      const pt = this.particlePool[i];
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
       pt.vy += 120 * dt;
       pt.life -= dt;
-      if (pt.life <= 0) this.particles.splice(i, 1);
+      if (pt.life <= 0) {
+        const lastIdx = --this.activeParticles;
+        if (i < lastIdx) {
+          const swap = this.particlePool[lastIdx];
+          this.particlePool[lastIdx] = pt;
+          this.particlePool[i] = swap;
+        }
+      } else {
+        i++;
+      }
     }
   }
 
@@ -75,11 +114,39 @@ export class TerraceRenderer {
     this.syncResolution();
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
     return ctx;
   }
 
-  drawTerraceEnvironment(ctx, levelConfig) {
+  _ensureBackdropCache(levelConfig) {
+    if (!this._backdropCanvas || !this._backdropCtx) return false;
+    if (this._cachedLevelId === levelConfig.id && this._cachedDpr === this.dpr) {
+      return true;
+    }
+
+    this._cachedLevelId = levelConfig.id;
+    this._cachedDpr = this.dpr;
+    this._backdropCanvas.width = Math.round(CANVAS_W * this.dpr);
+    this._backdropCanvas.height = Math.round(CANVAS_H * this.dpr);
+
+    const bctx = this._backdropCtx;
+    bctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    bctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    this._renderStaticTerrace(bctx, levelConfig);
+    this._renderStaticGridGuides(bctx);
+    return true;
+  }
+
+  drawBackdrop(ctx, levelConfig) {
+    if (this._ensureBackdropCache(levelConfig)) {
+      ctx.drawImage(this._backdropCanvas, 0, 0, CANVAS_W, CANVAS_H);
+    } else {
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      this._renderStaticTerrace(ctx, levelConfig);
+      this._renderStaticGridGuides(ctx);
+    }
+  }
+
+  _renderStaticTerrace(ctx, levelConfig) {
     const theme = levelConfig.theme;
 
     // 1. Sky gradient
@@ -182,17 +249,18 @@ export class TerraceRenderer {
       { x: 24, y: -195, rx: 42, ry: 20, c: '#3f6e46' },
       { x: -12, y: -285, rx: 48, ry: 22, c: '#4c8054' },
     ];
-    pads.forEach((p) => {
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i];
       ctx.fillStyle = p.c;
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
       ctx.fill();
-    });
+    }
 
     ctx.restore();
   }
 
-  drawGridGuides(ctx) {
+  _renderStaticGridGuides(ctx) {
     ctx.save();
     ctx.strokeStyle = 'rgba(217, 197, 154, 0.055)';
     ctx.lineWidth = 1;
@@ -235,21 +303,26 @@ export class TerraceRenderer {
   }
 
   drawParticlesAndPetals(ctx, levelConfig) {
-    ctx.save();
-    for (const pt of this.particles) {
-      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
+    if (this.activeParticles > 0) {
+      ctx.save();
+      for (let i = 0; i < this.activeParticles; i++) {
+        const pt = this.particlePool[i];
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.restore();
 
     const color = levelConfig.theme.petalColor || '#f2a6b3';
     ctx.save();
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.48;
-    for (const p of this.petals) {
+    const petals = this.petals;
+    for (let i = 0; i < petals.length; i++) {
+      const p = petals[i];
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);

@@ -30,6 +30,33 @@ export const GAME_STATES = {
   GAME_OVER: 'GAME_OVER',
 };
 
+const VALID_TRANSITIONS = {
+  [GAME_STATES.MENU]: new Set([GAME_STATES.PLAYING, GAME_STATES.MENU]),
+  [GAME_STATES.PLAYING]: new Set([
+    GAME_STATES.PLAYING,
+    GAME_STATES.PAUSED,
+    GAME_STATES.LEVEL_COMPLETE,
+    GAME_STATES.GAME_OVER,
+    GAME_STATES.MENU,
+  ]),
+  [GAME_STATES.PAUSED]: new Set([
+    GAME_STATES.PLAYING,
+    GAME_STATES.MENU,
+  ]),
+  [GAME_STATES.LEVEL_COMPLETE]: new Set([
+    GAME_STATES.PLAYING,
+    GAME_STATES.MENU,
+  ]),
+  [GAME_STATES.GAME_OVER]: new Set([
+    GAME_STATES.PLAYING,
+    GAME_STATES.MENU,
+  ]),
+};
+
+const FIXED_DT = 1 / 60;
+const MAX_FRAME_DT = 0.1;
+const MAX_SUBSTEPS = 6;
+
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -52,6 +79,35 @@ export class Game {
     this.dragBridge = null;
     this.elapsed = 0;
     this.lastFrameTime = 0;
+    this._accumulator = 0;
+    this._rafId = null;
+    this._running = false;
+
+    // Reusable caches and pre-bound objects to avoid per-frame GC allocations
+    this._sightlineCache = new Map();
+    this._monochordCallbacks = {
+      onBounce: (_bumper, col, row) => {
+        this.audio.playBounce();
+        this._spawnGridParticles(col, row, '#e9c46a', 10);
+      },
+    };
+    this._hudSnapshot = {
+      levelConfig: null,
+      targetRatioText: '',
+      currentRatioText: '—',
+      ratioMatches: false,
+      harmonizedCount: 0,
+      totalBells: 0,
+      score: 0,
+      timeRemaining: 0,
+      movesLeft: 0,
+      shearsLeft: 0,
+      integrity: 3,
+      maxIntegrity: 3,
+      bridgeCount: 1,
+      hasAdjustableBumper: false,
+      pruneMode: false,
+    };
 
     this.ui = new UIController({
       onStartLevel: (id) => this.startLevel(id),
@@ -70,19 +126,70 @@ export class Game {
 
     this._bindCanvasEvents();
     this._bindKeyboardEvents();
+    this._bindVisibilityEvents();
     this._loadPreviewScene(1);
   }
 
   start() {
+    if (this._running) return;
+    this._running = true;
+    this._scheduleNextFrame();
+  }
+
+  stop() {
+    this._running = false;
+    if (this._rafId !== null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+  }
+
+  _scheduleNextFrame() {
+    if (!this._running || this._rafId !== null) return;
     this.lastFrameTime = performance.now();
+    this._accumulator = 0;
+
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+      if (!this._running) {
+        this._rafId = null;
+        return;
+      }
+      const rawDt = clamp((now - this.lastFrameTime) / 1000, 0, MAX_FRAME_DT);
       this.lastFrameTime = now;
-      this.update(dt);
+
+      this._accumulator += rawDt;
+      let steps = 0;
+      while (this._accumulator >= FIXED_DT && steps < MAX_SUBSTEPS) {
+        this._stepSimulation(FIXED_DT);
+        this._accumulator -= FIXED_DT;
+        steps += 1;
+      }
+      // Prevent spiral of death if tab lagged
+      if (steps >= MAX_SUBSTEPS) {
+        this._accumulator = 0;
+      }
+
+      // Visual ambience & interpolation update with smooth frame delta
+      this.update(rawDt);
       this.render();
-      requestAnimationFrame(loop);
+      this._rafId = requestAnimationFrame(loop);
     };
-    requestAnimationFrame(loop);
+
+    this._rafId = requestAnimationFrame(loop);
+  }
+
+  _transitionState(nextState) {
+    const allowed = VALID_TRANSITIONS[this.state];
+    if (allowed && !allowed.has(nextState)) {
+      return false;
+    }
+
+    if (nextState !== GAME_STATES.PLAYING) {
+      this._cancelActiveDrag();
+    }
+
+    this.state = nextState;
+    return true;
   }
 
   _loadPreviewScene(levelId) {
@@ -97,10 +204,11 @@ export class Game {
     this.timeRemaining = this.levelConfig.timeLimit;
     this.renderer.resetParticles();
     this.dragBridge = null;
+    this._accumulator = 0;
 
     this._buildEntities(this.levelConfig);
 
-    this.state = GAME_STATES.PLAYING;
+    this._transitionState(GAME_STATES.PLAYING);
     this.ui.showScreen('none');
     this.ui.setHudVisible(true);
     this.audio.startBgm();
@@ -118,8 +226,7 @@ export class Game {
   }
 
   quitToMenu() {
-    this._cancelActiveDrag();
-    this.state = GAME_STATES.MENU;
+    this._transitionState(GAME_STATES.MENU);
     this.ui.setHudVisible(false);
     this.ui.showScreen('menu');
     this._loadPreviewScene(1);
@@ -127,12 +234,13 @@ export class Game {
 
   togglePause() {
     if (this.state === GAME_STATES.PLAYING) {
-      this._cancelActiveDrag();
-      this.state = GAME_STATES.PAUSED;
+      this._transitionState(GAME_STATES.PAUSED);
       this.ui.showScreen('pause');
     } else if (this.state === GAME_STATES.PAUSED) {
-      this.state = GAME_STATES.PLAYING;
+      this._transitionState(GAME_STATES.PLAYING);
       this.ui.showScreen('none');
+      this.lastFrameTime = performance.now();
+      this._accumulator = 0;
     }
   }
 
@@ -141,11 +249,19 @@ export class Game {
       this.dragBridge.cancelDrag();
       this.dragBridge = null;
       this.canvas.style.cursor = 'default';
+      this._invalidateSightlines();
     }
   }
 
+  _invalidateSightlines() {
+    this._sightlineCache.clear();
+  }
+
   _hasActivePulse() {
-    return this.monochords.some((m) => Boolean(m.activePulse));
+    for (let i = 0; i < this.monochords.length; i++) {
+      if (this.monochords[i].activePulse) return true;
+    }
+    return false;
   }
 
   _buildEntities(cfg) {
@@ -154,6 +270,7 @@ export class Game {
     this.bumpers = cfg.bumpers.map((bmp) => new BumperWall(bmp));
     this.knots = cfg.knots.map((k) => new BranchKnot(k));
     this.bells = cfg.bells.map((bell) => new TargetBell(bell));
+    this._invalidateSightlines();
   }
 
   getActiveBridge() {
@@ -161,10 +278,20 @@ export class Game {
   }
 
   getMonochordForBridge(bridge) {
-    return this.monochords.find((m) => m.id === bridge.monochordId) || this.monochords[0];
+    for (let i = 0; i < this.monochords.length; i++) {
+      if (this.monochords[i].id === bridge.monochordId) return this.monochords[i];
+    }
+    return this.monochords[0];
   }
 
   computeSightline(bridge, { ignoreSprouts = false } = {}) {
+    if (!ignoreSprouts) {
+      const cached = this._sightlineCache.get(bridge.id);
+      if (cached && cached.col === bridge.col) {
+        return cached.result;
+      }
+    }
+
     const mono = this.getMonochordForBridge(bridge);
     const d1 = mono.getLengthToBridge(bridge.col);
     const activeKnots = ignoreSprouts
@@ -180,7 +307,12 @@ export class Game {
       bells: this.bells,
     });
     const ratio = simplifyRatio(d1, trace.d2);
-    return { mono, d1, trace, ratio };
+    const result = { mono, d1, trace, ratio };
+
+    if (!ignoreSprouts) {
+      this._sightlineCache.set(bridge.id, { col: bridge.col, result });
+    }
+    return result;
   }
 
   _spawnGridParticles(col, row, color, count) {
@@ -217,6 +349,7 @@ export class Game {
     }
 
     bridge.col = targetCol;
+    this._invalidateSightlines();
     this._commitPlayerMoves(cost, bridge);
   }
 
@@ -244,6 +377,7 @@ export class Game {
       }
     });
     if (anyOvergrew) {
+      this._invalidateSightlines();
       this.ui.showToast('A branch sprout overgrew! Use Prune Shears or route around it.', 'info');
     }
   }
@@ -260,6 +394,7 @@ export class Game {
     }
 
     if (bumper.toggle()) {
+      this._invalidateSightlines();
       this.player.spendMoves(1);
       this.audio.playBounce();
       this._spawnGridParticles(bumper.col, bumper.row, '#e9c46a', 8);
@@ -303,6 +438,7 @@ export class Game {
     }
 
     knot.prune();
+    this._invalidateSightlines();
     this.player.pruneMode = false;
     this.audio.playPrune();
     this._spawnGridParticles(knot.col, knot.row, '#95d5b2', 14);
@@ -417,7 +553,7 @@ export class Game {
   }
 
   _handleLevelComplete() {
-    this.state = GAME_STATES.LEVEL_COMPLETE;
+    this._transitionState(GAME_STATES.LEVEL_COMPLETE);
     const movesBonus = this.player.movesLeft * 35;
     const shearsBonus = this.player.shearsLeft * 75;
     const wholeSecondsLeft = Math.floor(Math.max(0, this.timeRemaining));
@@ -456,33 +592,24 @@ export class Game {
   }
 
   _handleGameOver(reason) {
-    this.state = GAME_STATES.GAME_OVER;
+    this._transitionState(GAME_STATES.GAME_OVER);
     this.audio.playGameOver();
     this._syncHud();
     this.ui.showGameOver(reason);
   }
 
-  update(dt) {
-    this.elapsed += dt;
-    this.renderer.updateAmbience(dt, this.ui.prefs.reducedMotion);
-
-    // Update entities
-    this.bridges.forEach((b) => b.update(dt));
-    this.bumpers.forEach((bmp) => bmp.update(dt));
-    this.knots.forEach((k) => k.update(dt));
-    this.bells.forEach((bell) => bell.update(dt));
-    this.monochords.forEach((m) =>
-      m.update(dt, {
-        onBounce: (_bumper, col, row) => {
-          this.audio.playBounce();
-          this._spawnGridParticles(col, row, '#e9c46a', 10);
-        },
-      })
-    );
+  /**
+   * Fixed-timestep simulation tick (60 Hz) for deterministic pulse flight,
+   * countdown timer, and knot/bell state timers across all display refresh rates.
+   */
+  _stepSimulation(fixedDt) {
+    for (let i = 0; i < this.monochords.length; i++) {
+      this.monochords[i].update(fixedDt, this._monochordCallbacks);
+    }
 
     if (this.state === GAME_STATES.PLAYING) {
       const prevSec = Math.ceil(this.timeRemaining);
-      this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+      this.timeRemaining = Math.max(0, this.timeRemaining - fixedDt);
       const nextSec = Math.ceil(this.timeRemaining);
       if (nextSec !== prevSec) {
         this._syncHud();
@@ -493,14 +620,40 @@ export class Game {
     }
   }
 
+  /**
+   * Frame-delta visual update for smooth animations across 60Hz/120Hz/144Hz displays.
+   */
+  update(dt) {
+    this.elapsed += dt;
+    this.renderer.updateAmbience(dt, this.ui.prefs.reducedMotion);
+
+    for (let i = 0; i < this.bridges.length; i++) {
+      this.bridges[i].update(dt);
+    }
+    for (let i = 0; i < this.bumpers.length; i++) {
+      this.bumpers[i].update(dt);
+    }
+    for (let i = 0; i < this.knots.length; i++) {
+      this.knots[i].update(dt);
+    }
+    for (let i = 0; i < this.bells.length; i++) {
+      this.bells[i].update(dt);
+    }
+  }
+
   _syncHud() {
     if (!this.levelConfig || this.bridges.length === 0) return;
 
     const activeBridge = this.getActiveBridge();
     const { ratio, trace } = this.computeSightline(activeBridge);
-    const targetText = this.bells
-      .map((b) => (b.harmonized ? `✓${b.ratioText}` : b.ratioText))
-      .join(' | ');
+    let targetText = '';
+    let harmonizedCount = 0;
+    for (let i = 0; i < this.bells.length; i++) {
+      const b = this.bells[i];
+      if (b.harmonized) harmonizedCount += 1;
+      if (i > 0) targetText += ' | ';
+      targetText += b.harmonized ? `✓${b.ratioText}` : b.ratioText;
+    }
 
     let currentText = '—';
     let ratioMatches = false;
@@ -514,25 +667,32 @@ export class Game {
       currentText = `${ratio.text} (miss)`;
     }
 
-    const harmonizedCount = this.bells.filter((b) => b.harmonized).length;
+    let hasAdjustableBumper = false;
+    for (let i = 0; i < this.bumpers.length; i++) {
+      if (this.bumpers[i].adjustable) {
+        hasAdjustableBumper = true;
+        break;
+      }
+    }
 
-    this.ui.updateHud({
-      levelConfig: this.levelConfig,
-      targetRatioText: targetText,
-      currentRatioText: currentText,
-      ratioMatches,
-      harmonizedCount,
-      totalBells: this.bells.length,
-      score: this.player.score,
-      timeRemaining: this.timeRemaining,
-      movesLeft: this.player.movesLeft,
-      shearsLeft: this.player.shearsLeft,
-      integrity: this.player.integrity,
-      maxIntegrity: this.player.maxIntegrity,
-      bridgeCount: this.bridges.length,
-      hasAdjustableBumper: this.bumpers.some((b) => b.adjustable),
-      pruneMode: this.player.pruneMode,
-    });
+    const snap = this._hudSnapshot;
+    snap.levelConfig = this.levelConfig;
+    snap.targetRatioText = targetText;
+    snap.currentRatioText = currentText;
+    snap.ratioMatches = ratioMatches;
+    snap.harmonizedCount = harmonizedCount;
+    snap.totalBells = this.bells.length;
+    snap.score = this.player.score;
+    snap.timeRemaining = this.timeRemaining;
+    snap.movesLeft = this.player.movesLeft;
+    snap.shearsLeft = this.player.shearsLeft;
+    snap.integrity = this.player.integrity;
+    snap.maxIntegrity = this.player.maxIntegrity;
+    snap.bridgeCount = this.bridges.length;
+    snap.hasAdjustableBumper = hasAdjustableBumper;
+    snap.pruneMode = this.player.pruneMode;
+
+    this.ui.updateHud(snap);
 
     // Update guided tutorial banner
     if (this.levelConfig.guided && this.state === GAME_STATES.PLAYING) {
@@ -569,31 +729,33 @@ export class Game {
   render() {
     const ctx = this.renderer.beginFrame();
 
-    this.renderer.drawTerraceEnvironment(ctx, this.levelConfig);
-    this.renderer.drawGridGuides(ctx);
+    this.renderer.drawBackdrop(ctx, this.levelConfig);
 
     // Draw monochord rails & vibrating strings
     const activeBridge = this.getActiveBridge();
-    this.monochords.forEach((mono) => {
-      const bridge = this.bridges.find((b) => b.monochordId === mono.id) || activeBridge;
+    const showSightline = this.ui.prefs.showSightline && this.state === GAME_STATES.PLAYING;
+    for (let i = 0; i < this.monochords.length; i++) {
+      const mono = this.monochords[i];
+      let bridge = activeBridge;
+      for (let j = 0; j < this.bridges.length; j++) {
+        if (this.bridges[j].monochordId === mono.id) {
+          bridge = this.bridges[j];
+          break;
+        }
+      }
       const sight = this.computeSightline(bridge);
-      mono.draw(
-        ctx,
-        bridge,
-        sight.trace,
-        this.ui.prefs.showSightline && this.state === GAME_STATES.PLAYING,
-        bridge === activeBridge
-      );
-    });
+      mono.draw(ctx, bridge, sight.trace, showSightline, bridge === activeBridge);
+    }
 
     // Draw angled bumper walls, branch knots, target bells, and bridges
-    this.bumpers.forEach((bmp) => bmp.draw(ctx));
-    this.knots.forEach((k) => k.draw(ctx, this.player.pruneMode));
-    this.bells.forEach((b) => b.draw(ctx));
-    this.bridges.forEach((bridge) => {
+    for (let i = 0; i < this.bumpers.length; i++) this.bumpers[i].draw(ctx);
+    for (let i = 0; i < this.knots.length; i++) this.knots[i].draw(ctx, this.player.pruneMode);
+    for (let i = 0; i < this.bells.length; i++) this.bells[i].draw(ctx);
+    for (let i = 0; i < this.bridges.length; i++) {
+      const bridge = this.bridges[i];
       const mono = this.getMonochordForBridge(bridge);
       bridge.draw(ctx, bridge === activeBridge, mono.getLengthToBridge(bridge.col));
-    });
+    }
 
     this.renderer.drawParticlesAndPetals(ctx, this.levelConfig);
   }
@@ -665,8 +827,12 @@ export class Game {
       const { x, y } = this._canvasCoords(e);
 
       if (this.dragBridge) {
+        const prevCol = this.dragBridge.col;
         this.dragBridge.updateDrag(x, this.player.movesLeft);
-        this._syncHud();
+        if (this.dragBridge.col !== prevCol) {
+          this._invalidateSightlines();
+          this._syncHud();
+        }
         this.canvas.style.cursor = 'grabbing';
         return;
       }
@@ -790,6 +956,39 @@ export class Game {
           this.togglePruneMode();
           break;
       }
+    });
+  }
+
+  _bindVisibilityEvents() {
+    const handleHidden = () => {
+      if (this._rafId !== null) {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+      this._accumulator = 0;
+      this.audio.setTabHidden(true);
+      if (this.state === GAME_STATES.PLAYING) {
+        this._transitionState(GAME_STATES.PAUSED);
+        this.ui.showScreen('pause');
+      }
+    };
+
+    const handleVisible = () => {
+      this.audio.setTabHidden(false);
+      this.lastFrameTime = performance.now();
+      this._accumulator = 0;
+      if (this._running && this._rafId === null) {
+        this._scheduleNextFrame();
+      }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleHidden();
+      else handleVisible();
+    });
+
+    window.addEventListener('blur', () => {
+      this._cancelActiveDrag();
     });
   }
 }

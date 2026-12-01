@@ -22,6 +22,7 @@ export class AudioEngine {
     this.bgmTimer = null;
     this.bgmPlaying = false;
     this.bgmStep = 0;
+    this._tabHidden = false;
   }
 
   _loadSettings() {
@@ -93,7 +94,13 @@ export class AudioEngine {
     this.bgmPlaying = true;
     const pattern = [0, 2, 4, 3, 5, 4, 2, 1];
     this.bgmTimer = window.setInterval(() => {
-      if (!this.bgmPlaying || !this.ctx || this.ctx.state !== 'running' || this.settings.muted) {
+      if (
+        !this.bgmPlaying ||
+        this._tabHidden ||
+        !this.ctx ||
+        this.ctx.state !== 'running' ||
+        this.settings.muted
+      ) {
         return;
       }
       const idx = pattern[this.bgmStep % pattern.length];
@@ -108,6 +115,16 @@ export class AudioEngine {
       });
       this.bgmStep += 1;
     }, 950);
+  }
+
+  setTabHidden(hidden) {
+    this._tabHidden = Boolean(hidden);
+    if (!this.ctx) return;
+    if (this._tabHidden && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    } else if (!this._tabHidden && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   stopBgm() {

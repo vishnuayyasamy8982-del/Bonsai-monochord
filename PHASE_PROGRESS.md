@@ -43,4 +43,15 @@
 - [x] Eliminated duplicate code across `audio.js` (`_playTone`/`_playSequence`), `ui.js` (`AUDIO_SLIDERS`), `obstacles.js` (`isPointNearGridCell`), `game.js` (`computeSightline` + `_spawnGridParticles`), and unused HTML/CSS tokens.
 - [x] Extracted `TerraceRenderer` into `js/renderer.js` with HiDPI `devicePixelRatio` backing-store scaling (`syncResolution`) while preserving all visuals and `1200×680` logical coordinates.
 - [x] Upgraded `Bridge.update(dt)` to frame-rate-independent exponential smoothing (`1 - Math.exp(-18 * dt)`).
-- [x] Created `ARCHITECTURE.md` documenting module responsibilities, data flow, state machine, audit cleanups, and level extensibility.
+- [x] **Phase 01: Project Architecture and Code Audit** — Eliminated duplicate audio/UI/physics code, separated `TerraceRenderer` (`js/renderer.js`), and documented architecture in `ARCHITECTURE.md`.
+
+---
+
+## Phase 02: Game Engine Improvements
+
+- [x] Fixed-timestep simulation accumulator (`1/60s` sub-stepping, clamped frame delta, spiral-of-death guard) paired with smooth frame-delta visual interpolation (`start`/`stop`/`_scheduleNextFrame`).
+- [x] Frame-rate-independent exponential smoothing across 60Hz/120Hz/144Hz refresh rates verified in `tests/verify.mjs`.
+- [x] Offscreen static terrace & grid backdrop caching (`TerraceRenderer._backdropCanvas`) + O(1) swap-remove pre-allocated particle pool (`MAX_PARTICLES = 180`).
+- [x] Eliminated per-frame allocations during gameplay: cached sightline traces (`_sightlineCache`), reused `Monochord._pulseObj` with integer `nextBounceIdx` (zero `Set`), precomputed rail/fret geometry, pre-bound `_monochordCallbacks`, and reused `_hudSnapshot`.
+- [x] Formalized state machine with `VALID_TRANSITIONS` and `_transitionState(nextState)`.
+- [x] Handled browser tab visibility (`visibilitychange` & `window.blur`): suspends RAF & AudioContext, cancels active drags, auto-pauses active gameplay, and resets `lastFrameTime` on return.
