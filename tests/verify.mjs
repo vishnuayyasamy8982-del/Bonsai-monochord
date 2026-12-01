@@ -4,6 +4,11 @@ import {
   simplifyRatio,
   reflectDirection,
   traceHarmonicPath,
+  computeWaveFrequency,
+  computeStandingWaveY,
+  interpolatePathPoint,
+  GRID,
+  gridToWorld,
 } from '../js/physics.js';
 import { LEVELS } from '../js/levels.js';
 import { BumperWall, BranchKnot, TargetBell } from '../js/obstacles.js';
@@ -238,9 +243,84 @@ function testEngineConsistency() {
   assert.equal(mono.activePulse, null);
 }
 
+function testMonochordPhysicsAndMovementScenarios() {
+  // 1. Standing wave boundary nodes fixed at t=0 and t=1, shorter string => higher frequency
+  assert.equal(computeStandingWaveY(0, 0.7, 10), 0);
+  assert.equal(computeStandingWaveY(1, 0.7, 10), 0);
+  assert.notEqual(computeStandingWaveY(0.5, 0, 10), 0);
+  assert.ok(computeWaveFrequency(2) > computeWaveFrequency(6));
+
+  // 2. Zero-direction guard and 4-bumper infinite loop termination
+  const zeroTrace = traceHarmonicPath({ startCol: 5, startRow: 5, dirX: 0, dirY: 0 });
+  assert.equal(zeroTrace.outcome.type, 'OOB');
+  assert.equal(zeroTrace.d2, 0);
+
+  const loopBumpers = [
+    new BumperWall({ id: 'l1', col: 5, row: 4, slash: '/' }),
+    new BumperWall({ id: 'l2', col: 7, row: 4, slash: '\\' }),
+    new BumperWall({ id: 'l3', col: 7, row: 6, slash: '/' }),
+    new BumperWall({ id: 'l4', col: 5, row: 6, slash: '\\' }),
+  ];
+  const loopTrace = traceHarmonicPath({
+    startCol: 5,
+    startRow: 5,
+    dirX: 0,
+    dirY: -1,
+    bumpers: loopBumpers,
+  });
+  assert.equal(loopTrace.outcome.type, 'LOOP');
+
+  // 3. Bridge drag capped by maxAffordableStep and cancelDrag restoration
+  const bridge = new Bridge({
+    id: 'b_test',
+    monochordId: 'm1',
+    startCol: 4,
+    row: 8,
+    minCol: 3,
+    maxCol: 14,
+  });
+  bridge.startDrag();
+  const farRightWorldX = gridToWorld(12, 8).x;
+  bridge.updateDrag(farRightWorldX, 3); // budget = 3 => max col is 4 + 3 = 7
+  assert.equal(bridge.col, 7);
+  bridge.cancelDrag();
+  assert.equal(bridge.col, 4);
+
+  // Drag within budget and commit
+  bridge.startDrag();
+  bridge.updateDrag(gridToWorld(6, 8).x, 5);
+  assert.equal(bridge.endDrag(), 2);
+  assert.equal(bridge.col, 6);
+
+  // Settle velocity returns to 0 after reaching target
+  for (let i = 0; i < 60; i++) bridge.update(1 / 60);
+  assert.equal(bridge.renderCol, 6);
+  assert.equal(bridge.velocity, 0);
+
+  // 4. String interactions: sympathetic vibration, pulse kinematics, damping, bell resonance
+  const mono = new Monochord(LEVELS[0].monochords[0]);
+  mono.triggerSympatheticVibration(4, 3.0);
+  assert.ok(mono.vibrationAmp >= 3.0);
+  const ampBeforeDamp = mono.vibrationAmp;
+  mono.dampenVibration();
+  assert.ok(mono.vibrationAmp < ampBeforeDamp * 0.5);
+  mono.resonateBell(4);
+  assert.ok(mono.vibrationAmp >= 8.0);
+
+  // 5. Path interpolation velocity check along cardinal direction
+  const pts = [{ col: 6, row: 8 }, { col: 6, row: 7 }, { col: 7, row: 7 }];
+  const midUp = interpolatePathPoint(pts, 0.5, 10);
+  assert.equal(midUp.vx, 0);
+  assert.equal(midUp.vy, -10 * GRID.cell);
+  const midRight = interpolatePathPoint(pts, 1.5, 10);
+  assert.equal(midRight.vx, 10 * GRID.cell);
+  assert.equal(midRight.vy, 0);
+}
+
 testMathAndReflection();
 testLevel1Solvability();
 testLevel2SolvabilityAndGrowth();
 testResourceManagement();
 testEngineConsistency();
+testMonochordPhysicsAndMovementScenarios();
 console.log('ALL BONSAI MONOCHORD VERIFICATION TESTS PASSED!');

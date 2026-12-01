@@ -1,10 +1,16 @@
 /**
  * monochord.js
  * Represents a vibrating monochord string lane with anchor peg, precomputed fret
- * notches, standing-wave oscillation, and zero-allocation travelling pulse animation.
+ * notches, physical standing-wave harmonics (f ~ 1/d1), sympathetic/damped
+ * object interactions, and consistent fixed-step travelling pulse kinematics.
  */
 
-import { gridToWorld } from './physics.js';
+import {
+  gridToWorld,
+  computeWaveFrequency,
+  computeStandingWaveY,
+  interpolatePathPoint,
+} from './physics.js';
 
 export class Monochord {
   constructor(config) {
@@ -43,12 +49,14 @@ export class Monochord {
       });
     }
 
-    // Standing-wave animation state
+    // Physical standing-wave animation state
     this.vibrationAmp = 0;
     this.vibrationPhase = 0;
+    this.vibrationFreq = computeWaveFrequency(4);
 
-    // Reusable travelling pulse state (avoids per-pluck Set allocations)
+    // Reusable travelling pulse state (zero per-pluck allocations)
     this.activePulse = null;
+    this._pulseKinematics = { col: 0, row: 0, worldX: 0, worldY: 0, vx: 0, vy: 0 };
     this._pulseObj = {
       points: null,
       bounces: null,
@@ -57,6 +65,10 @@ export class Monochord {
       progress: 0,
       speed: 13.5,
       nextBounceIdx: 0,
+      worldX: 0,
+      worldY: 0,
+      vx: 0,
+      vy: 0,
       onComplete: null,
     };
   }
@@ -65,8 +77,24 @@ export class Monochord {
     return Math.abs(bridgeCol - this.anchorCol);
   }
 
+  triggerSympatheticVibration(d1, intensity = 2.8) {
+    this.vibrationFreq = computeWaveFrequency(d1);
+    this.vibrationAmp = Math.max(this.vibrationAmp, intensity);
+  }
+
+  dampenVibration() {
+    this.vibrationAmp *= 0.22;
+    this.vibrationFreq *= 0.72;
+  }
+
+  resonateBell(d1) {
+    this.vibrationFreq = computeWaveFrequency(d1);
+    this.vibrationAmp = Math.max(this.vibrationAmp, 8.5);
+  }
+
   triggerPluck(traceResult, d1, onComplete) {
-    this.vibrationAmp = 10;
+    this.vibrationFreq = computeWaveFrequency(d1);
+    this.vibrationAmp = 10.5;
     const p = this._pulseObj;
     p.points = traceResult.points;
     p.bounces = traceResult.bounces;
@@ -75,13 +103,18 @@ export class Monochord {
     p.progress = 0;
     p.nextBounceIdx = 0;
     p.onComplete = onComplete;
+    interpolatePathPoint(p.points, 0, p.speed, this._pulseKinematics);
+    p.worldX = this._pulseKinematics.worldX;
+    p.worldY = this._pulseKinematics.worldY;
+    p.vx = this._pulseKinematics.vx;
+    p.vy = this._pulseKinematics.vy;
     this.activePulse = p;
   }
 
   update(dt, callbacks = null) {
-    if (this.vibrationAmp > 0.05) {
-      this.vibrationPhase += dt * 36;
-      this.vibrationAmp *= Math.exp(-1.715 * dt); // Equivalent to Math.pow(0.18, dt)
+    if (this.vibrationAmp > 0.04) {
+      this.vibrationPhase += dt * this.vibrationFreq;
+      this.vibrationAmp *= Math.exp(-1.85 * dt);
     } else {
       this.vibrationAmp = 0;
     }
@@ -90,6 +123,12 @@ export class Monochord {
       const pulse = this.activePulse;
       const maxIdx = pulse.points.length - 1;
       pulse.progress += pulse.speed * dt;
+
+      interpolatePathPoint(pulse.points, pulse.progress, pulse.speed, this._pulseKinematics);
+      pulse.worldX = this._pulseKinematics.worldX;
+      pulse.worldY = this._pulseKinematics.worldY;
+      pulse.vx = this._pulseKinematics.vx;
+      pulse.vy = this._pulseKinematics.vy;
 
       // Trigger bumper sparks sequentially as pulse crosses bounce steps
       while (pulse.nextBounceIdx < pulse.bounces.length) {
@@ -173,9 +212,29 @@ export class Monochord {
       this._drawSightline(ctx, sightlineTrace);
     }
 
-    // 4. Vibrating string between Anchor Peg and Bridge (active segment d1)
+    // 4. Physical standing-wave string between Anchor Peg and Bridge (active segment d1)
     const d1Pixels = pBridge.x - pAnchor.x;
-    const segments = 28;
+    const segments = 32;
+
+    // Subtle counter-phase overtone shimmer when plucked strongly
+    if (this.vibrationAmp > 1.2) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.32, this.vibrationAmp * 0.03);
+      ctx.strokeStyle = '#fff8dc';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const sx = pAnchor.x + d1Pixels * t;
+        const sy =
+          pAnchor.y + computeStandingWaveY(t, this.vibrationPhase + Math.PI, this.vibrationAmp * 0.85);
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.strokeStyle = this.accentColor;
     ctx.lineWidth = isActive ? 3 : 2.2;
     if (this.vibrationAmp > 0.5) {
@@ -186,9 +245,7 @@ export class Monochord {
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
       const sx = pAnchor.x + d1Pixels * t;
-      const env = Math.sin(Math.PI * t);
-      const sy =
-        pAnchor.y + Math.sin(this.vibrationPhase + t * Math.PI * 2) * this.vibrationAmp * env;
+      const sy = pAnchor.y + computeStandingWaveY(t, this.vibrationPhase, this.vibrationAmp);
       if (i === 0) ctx.moveTo(sx, sy);
       else ctx.lineTo(sx, sy);
     }
@@ -196,7 +253,7 @@ export class Monochord {
     ctx.shadowBlur = 0;
 
     // Inactive slack tail from bridge to end of frame
-    const pTail = this.anchorCol < bridge.minCol ? this.pRight : this.pLeft;
+    const pTail = bridge.renderCol >= this.anchorCol ? this.pRight : this.pLeft;
     ctx.strokeStyle = 'rgba(217, 197, 154, 0.25)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -248,15 +305,8 @@ export class Monochord {
   }
 
   _drawActivePulse(ctx, pulse) {
-    const { points, progress } = pulse;
+    const { points, progress, worldX, worldY } = pulse;
     const idx = Math.floor(progress);
-    const frac = progress - idx;
-    const pA = points[Math.min(idx, points.length - 1)];
-    const pB = points[Math.min(idx + 1, points.length - 1)];
-    const wA = gridToWorld(pA.col, pA.row);
-    const wB = gridToWorld(pB.col, pB.row);
-    const curX = wA.x + (wB.x - wA.x) * frac;
-    const curY = wA.y + (wB.y - wA.y) * frac;
 
     ctx.save();
     ctx.strokeStyle = '#95d5b2';
@@ -270,18 +320,18 @@ export class Monochord {
       if (i === 0) ctx.moveTo(w.x, w.y);
       else ctx.lineTo(w.x, w.y);
     }
-    ctx.lineTo(curX, curY);
+    ctx.lineTo(worldX, worldY);
     ctx.stroke();
 
     ctx.fillStyle = '#fff8dc';
     ctx.beginPath();
-    ctx.arc(curX, curY, 7, 0, Math.PI * 2);
+    ctx.arc(worldX, worldY, 7, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = '#e9c46a';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(curX, curY, 12 + Math.sin(progress * 4) * 2, 0, Math.PI * 2);
+    ctx.arc(worldX, worldY, 12 + Math.sin(progress * 4) * 2, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }

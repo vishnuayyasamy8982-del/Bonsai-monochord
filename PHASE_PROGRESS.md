@@ -73,3 +73,13 @@
 - [x] Added cedar wooden platforms beneath monochord arrays and richly layered bonsai trees (glazed pot, moss bed, S-curve bark highlight, twisting branches, 3-tone pine foliage pads).
 - [x] Added multi-layer misty mountain depth, distant bamboo silhouettes, sun/moon halo, diagonal natural sunlight shafts, pulsing Japanese stone lanterns (*Tōrō*), and drifting golden light motes.
 - [x] Sharpened visual distinction between muted decorative backdrop elements and crisp, high-contrast interactive puzzle objects (`↻` rotation badge on adjustable bamboo bumpers, hanging bell hooks).
+
+---
+
+## Phase 05: Monochord Physics Enhancement
+
+- [x] Upgraded string vibration from a travelling sine wave to a 3-mode physical standing-wave superposition (`computeStandingWaveY`) with length-dependent frequency (`computeWaveFrequency`, $f \propto 1/d_1$) and overtone blur shimmer.
+- [x] Added consistent pulse kinematics (`interpolatePathPoint` computing `worldX`, `worldY`, `vx`, `vy`) inside fixed-step `Monochord.update` plus zero-direction and multi-bumper loop safeguards in `traceHarmonicPath`.
+- [x] Added `Bridge` velocity tracking (`velocity`) with clean settle threshold and generalized slack-tail orientation across any anchor/bridge layout.
+- [x] Improved string-object interactions: sympathetic micro-vibrations on bridge slide/drag, string damping (`dampenVibration`) on branch knot collisions, and harmonic sustain (`resonateBell`) on bell completion.
+- [x] Added `testMonochordPhysicsAndMovementScenarios` in `tests/verify.mjs` covering standing-wave nodes, loop/zero-dir guards, drag budget caps, cancel restoration, bridge velocity settle, and pulse kinematics.

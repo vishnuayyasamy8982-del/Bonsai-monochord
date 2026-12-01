@@ -20,6 +20,7 @@ export class Bridge {
     this.dragStartCol = config.startCol;
     this.previewCol = config.startCol;
     this.hovered = false;
+    this.velocity = 0;
   }
 
   containsWorldPoint(wx, wy) {
@@ -60,10 +61,19 @@ export class Bridge {
   }
 
   update(dt) {
+    if (dt <= 0) return;
     const target = this.dragging ? this.previewCol : this.col;
+    const prev = this.renderCol;
+    const diff = target - prev;
+    if (Math.abs(diff) < 1e-4) {
+      this.renderCol = target;
+      this.velocity = 0;
+      return;
+    }
     // Frame-rate independent exponential smoothing
     const alpha = 1 - Math.exp(-18 * dt);
-    this.renderCol = lerp(this.renderCol, target, alpha);
+    this.renderCol = lerp(prev, target, alpha);
+    this.velocity = (this.renderCol - prev) / dt;
   }
 
   draw(ctx, isActive, d1) {

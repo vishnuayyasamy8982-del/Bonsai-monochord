@@ -64,6 +64,52 @@ export function simplifyRatio(a, b) {
 }
 
 /**
+ * Physical fundamental angular frequency (rad/s) inversely proportional to string length d1.
+ */
+export function computeWaveFrequency(d1) {
+  return clamp(160 / Math.max(1.5, d1), 18, 72);
+}
+
+/**
+ * Superposition of 3 physical standing-wave modes fixed at endpoints t=0 and t=1.
+ * Guaranteed 0 displacement at anchor (t=0) and bridge (t=1).
+ */
+export function computeStandingWaveY(t, phase, amplitude) {
+  if (amplitude <= 0 || t <= 0 || t >= 1) return 0;
+  const m1 = Math.sin(Math.PI * t) * Math.cos(phase);
+  const m2 = 0.36 * Math.sin(2 * Math.PI * t) * Math.cos(phase * 2);
+  const m3 = 0.14 * Math.sin(3 * Math.PI * t) * Math.cos(phase * 3);
+  return (m1 + m2 + m3) * amplitude;
+}
+
+/**
+ * Computes interpolated grid/world position and cardinal velocity along a traced path.
+ */
+export function interpolatePathPoint(points, progress, speed, out = null) {
+  const target = out || { col: 0, row: 0, worldX: 0, worldY: 0, vx: 0, vy: 0 };
+  if (!points || points.length === 0) return target;
+
+  const maxIdx = points.length - 1;
+  const clamped = clamp(progress, 0, maxIdx);
+  const idx = Math.min(Math.floor(clamped), maxIdx);
+  const nextIdx = Math.min(idx + 1, maxIdx);
+  const frac = clamped - idx;
+
+  const pA = points[idx];
+  const pB = points[nextIdx];
+  const col = lerp(pA.col, pB.col, frac);
+  const row = lerp(pA.row, pB.row, frac);
+
+  target.col = col;
+  target.row = row;
+  target.worldX = GRID.x + col * GRID.cell + GRID.cell * 0.5;
+  target.worldY = GRID.y + row * GRID.cell + GRID.cell * 0.5;
+  target.vx = (pB.col - pA.col) * speed * GRID.cell;
+  target.vy = (pB.row - pA.row) * speed * GRID.cell;
+  return target;
+}
+
+/**
  * Reflects a cardinal unit direction vector across a 45° angled bumper wall.
  * '/' reflects (0,-1)->(1,0), (0,1)->(-1,0), (1,0)->(0,-1), (-1,0)->(0,1)
  * '\' reflects (0,-1)->(-1,0), (0,1)->(1,0), (1,0)->(0,1), (-1,0)->(0,-1)
@@ -101,6 +147,10 @@ export function traceHarmonicPath({
 
   const points = [{ col, row }];
   const bounces = [];
+  if (dx === 0 && dy === 0) {
+    return { points, bounces, d2: 0, outcome: { type: 'OOB' } };
+  }
+
   const visitedStates = new Set();
   let steps = 0;
 

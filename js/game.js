@@ -358,7 +358,9 @@ export class Game {
   _commitPlayerMoves(cost, bridge) {
     this.player.spendMoves(cost);
     const mono = this.getMonochordForBridge(bridge);
-    this.audio.playBridgeMove(mono.getLengthToBridge(bridge.col));
+    const d1 = mono.getLengthToBridge(bridge.col);
+    this.audio.playBridgeMove(d1);
+    mono.triggerSympatheticVibration(d1, 2.8);
 
     this._spawnGridParticles(bridge.col, bridge.row, '#d4a373', 6);
 
@@ -456,12 +458,12 @@ export class Game {
 
     this.audio.playPluck(d1);
     mono.triggerPluck(trace, d1, (result, seg1) => {
-      this._resolvePluckImpact(result, seg1);
+      this._resolvePluckImpact(result, seg1, mono);
     });
     this._syncHud();
   }
 
-  _resolvePluckImpact(traceResult, d1) {
+  _resolvePluckImpact(traceResult, d1, mono = null) {
     if (this.state !== GAME_STATES.PLAYING) return;
     const { outcome, d2 } = traceResult;
     const ratio = simplifyRatio(d1, d2);
@@ -469,6 +471,7 @@ export class Game {
     if (outcome.type === 'BELL') {
       const bell = outcome.bell;
       if (ratio.a === bell.targetA && ratio.b === bell.targetB) {
+        if (mono) mono.resonateBell(d1);
         if (!bell.harmonized) {
           bell.markHarmonized();
           this.player.addScore(500);
@@ -498,6 +501,7 @@ export class Game {
     } else if (outcome.type === 'KNOT') {
       const knot = outcome.knot;
       knot.triggerHit();
+      if (mono) mono.dampenVibration();
       this.audio.playKnotHit();
       this._spawnGridParticles(knot.col, knot.row, '#e06c65', 18);
 
@@ -832,6 +836,8 @@ export class Game {
         const prevCol = this.dragBridge.col;
         this.dragBridge.updateDrag(x, this.player.movesLeft);
         if (this.dragBridge.col !== prevCol) {
+          const mono = this.getMonochordForBridge(this.dragBridge);
+          mono.triggerSympatheticVibration(mono.getLengthToBridge(this.dragBridge.col), 1.8);
           this._invalidateSightlines();
           this._syncHud();
         }
